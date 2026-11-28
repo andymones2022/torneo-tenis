@@ -2907,6 +2907,7 @@ function pintarInsc() {
             <p class="text-xs text-gray-600 text-center mb-3">Guarda este comprobante (captura de pantalla o PDF) y preséntalo al pagar. Tu cuota queda <b>pendiente</b> hasta que el organizador registre tu pago.</p>
             <div class="flex flex-wrap gap-2 justify-center mb-3"><button class="in-print bg-green-600 text-white px-3 py-2 rounded font-bold">🖨 Imprimir / guardar PDF</button>
             ${telWhats(T.tel || '') ? `<button class="in-wa-org bg-emerald-500 text-white px-3 py-2 rounded font-bold">💬 Enviar al organizador por WhatsApp</button>` : ''}</div>` : ''}
+            <p class="text-xs text-center text-gray-600 mb-2">Anota tu <b>folio${r ? ' ' + esc(r.folio) : ''}</b>: con él puedes consultar el estado de tu solicitud cuando quieras desde el formulario de inscripción.</p>
             <div class="text-center"><button class="in-cerrar bg-gray-200 px-4 py-2 rounded font-bold">Cerrar</button></div></div>`;
         return;
     }
@@ -2915,6 +2916,7 @@ function pintarInsc() {
         F.innerHTML = `<div class="flex justify-between items-start gap-2"><h2 class="text-2xl font-bold text-green-700">🏆 Torneos con inscripciones abiertas</h2>${cerrar}</div>${aviso}
             ${ins.lista.length ? `<div class="grid gap-3 mt-3">${ins.lista.map(x => `<button class="in-sel text-left border rounded-lg p-3 bg-green-50 hover:bg-green-100" data-t="${esc(x.id)}"><div class="font-bold text-gray-800">${esc(x.nombre || '')}</div><div class="text-xs text-gray-600">${esc(rangoFechas(x))}${x.sede ? ' · ' + esc(x.sede) : ''}${x.cierre ? ' · cierre ' + esc(fechaCorta(String(x.cierre).slice(0, 10))) : ''}${cuotaTxt(x) ? ' · cuota ' + esc(cuotaTxt(x)) : ''}</div></button>`).join('')}</div>`
             : '<p class="py-8 text-center text-gray-500">Por ahora no hay torneos con inscripciones abiertas.</p>'}
+        ${htmlConsultaIns()}
         <p class="text-xs text-gray-500 mt-4">¿Aún no tienes número de registro? Primero registra tu perfil con el código QR del club (o el botón "Registra tu perfil de jugador").</p>`;
         return;
     }
@@ -2944,7 +2946,7 @@ function pintarInsc() {
         <label class="flex items-start gap-2 text-sm mb-3"><input type="checkbox" id="in_aut" class="mt-1" ${d.aut ? 'checked' : ''}> <span>Acepto que mis datos se usen para organizar el torneo y contactarme (si soy menor, lo acepta mi madre, padre o tutor).</span></label>
         <input id="in_web" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true">
         <div id="in_msg" class="text-sm text-red-700 mb-2">${esc(ins.msg)}</div>
-        <div class="flex justify-end"><button id="in_enviar" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded font-bold">Enviar inscripción</button></div>`;
+        <div class="flex justify-end"><button id="in_enviar" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded font-bold">Enviar inscripción</button></div>${htmlConsultaIns()}`;
 }
 function htmlParejaIns(c, lab) {
     let p = ins.par[c] || (ins.par[c] = { par: '', pr: '', pn: '', sp: false });
@@ -3058,7 +3060,76 @@ function gestSet(tid, id, c, obj) {
     let up = {}; Object.keys(obj).forEach(k => { up['gest/' + tid + '/' + id + '/' + c + '/' + k] = obj[k] === '' ? null : obj[k]; });
     return nube.api.update(nube.api.ref(nube.rtdb), up).catch(x => alert('No se pudo guardar: ' + x.message));
 }
+const FOLIO_E = { S: 'Por revisar', C: 'Confirmada', L: 'Lista de espera', R: 'Rechazada' };
+function folioDe(id) { return String(id || '').slice(-6).toUpperCase(); }
+function nomCorto(n) { let p = String(n || '').trim().split(/\s+/); return p.length < 2 ? (p[0] || '') : p[0] + ' ' + p.slice(1).map(x => x[0] + '.').join(''); }
+let _espejoUlt = {}, _espejoT = null;
+function espejoIns() {
+    if (!nube.activa || nube.rol !== 'admin' || !perf.listo) return;
+    clearTimeout(_espejoT);
+    _espejoT = setTimeout(() => {
+        Object.keys(perf.ins || {}).forEach(tid => {
+            let T = db.torneos && db.torneos[tid]; if (!T) return;
+            let m = {};
+            listaIns(tid).forEach(x => {
+                let cs = {};
+                Object.keys(x.r.p || {}).forEach(c => {
+                    let k = T.cats && T.cats[c]; if (!k) return;
+                    let g = gestDe(tid, x.id, c), cu = parseFloat(g.m != null ? g.m : cuotaDe(T)) || 0;
+                    cs[c] = { n: catNomK(k, c), e: g.e || 'S', m: cu, ab: parseFloat(g.ab) || 0 };
+                });
+                m[folioDe(x.id)] = { j: nomCorto(x.r.nombre), cs };
+            });
+            let js = JSON.stringify(m);
+            if (_espejoUlt[tid] === js) return;
+            _espejoUlt[tid] = js;
+            nube.api.update(nube.api.ref(nube.rtdb), { ['publico/ins/' + tid]: m }).catch(() => { delete _espejoUlt[tid]; });
+        });
+    }, 2500);
+}
+function htmlResumenIns(tid, todas, cats, T) {
+    let n = { S: 0, C: 0, L: 0, R: 0 }, pagados = 0, parc = 0, deben = 0, filas = [];
+    todas.forEach(x => Object.keys(x.r.p || {}).forEach(c => {
+        if (!(T.cats && T.cats[c])) return;
+        let g = gestDe(tid, x.id, c), e = g.e || 'S', cu = parseFloat(g.m != null ? g.m : cuotaDe(T)) || 0, ab = parseFloat(g.ab) || 0;
+        n[e] = (n[e] || 0) + 1;
+        if (e === 'C' || e === 'S') { if (cu > 0 && ab >= cu) pagados++; else if (ab > 0) parc++; else if (cu > 0) deben++; }
+        if (e === 'S') filas.push({ nom: x.r.nombre, cat: catNomK(T.cats[c], c), f: folioDe(x.id), ts: x.r.ts || 0 });
+    }));
+    const box = (t, v, cl) => `<div class="rounded border px-3 py-1 text-center ${cl}"><div class="text-lg font-bold">${v}</div><div class="text-[11px]">${t}</div></div>`;
+    return `<div class="mb-2 p-2 rounded border bg-gray-50"><div class="text-sm font-bold text-gray-700 mb-1">📊 Estado de las solicitudes</div>
+        <div class="flex flex-wrap gap-2 mb-1">${box('Por revisar', n.S, 'bg-yellow-50 border-yellow-300 text-yellow-800')}${box('Confirmadas', n.C, 'bg-green-50 border-green-300 text-green-800')}${box('Lista de espera', n.L, 'bg-blue-50 border-blue-300 text-blue-800')}${box('Rechazadas', n.R, 'bg-red-50 border-red-300 text-red-800')}
+        ${box('Pagadas', pagados, 'bg-white')}${box('Pago parcial', parc, 'bg-white')}${box('Sin pago', deben, 'bg-white')}</div>
+        ${filas.length ? `<details class="text-xs"><summary class="cursor-pointer font-bold text-yellow-800">Ver las ${filas.length} por revisar</summary><ul class="mt-1 ml-4 list-disc">${filas.sort((a, b) => a.ts - b.ts).map(f => `<li>${esc(f.nom)} — ${esc(f.cat)} <span class="text-gray-500">(folio ${esc(f.f)}${f.ts ? ', ' + new Date(f.ts).toLocaleDateString('es-MX') : ''})</span></li>`).join('')}</ul></details>` : '<div class="text-xs text-green-700">No hay solicitudes por revisar.</div>'}
+        <div class="text-[11px] text-gray-500 mt-1">Los jugadores pueden consultar su solicitud con su folio (el del comprobante) en el formulario de inscripción.</div></div>`;
+}
+function htmlConsultaIns() {
+    return `<div class="mt-4 p-3 rounded border bg-blue-50"><div class="text-sm font-bold text-blue-800 mb-1">🔎 Consultar el estado de mi solicitud</div>
+        <div class="flex gap-2"><input id="in_folio" class="field" maxlength="8" placeholder="Folio (6 caracteres del comprobante)" style="text-transform:uppercase"><button class="in-consulta bg-blue-600 text-white px-3 py-1 rounded font-bold">Consultar</button></div>
+        <div id="in_consres" class="text-sm mt-2"></div></div>`;
+}
+async function consultarFolio() {
+    let f = (document.getElementById('in_folio').value || '').trim().toUpperCase().replace(/[^A-Z0-9_\-]/g, ''), out = document.getElementById('in_consres');
+    if (f.length < 4) { out.innerHTML = '<span class="text-red-700">Escribe tu folio.</span>'; return; }
+    out.textContent = 'Buscando…';
+    let tids = ins.tid ? [ins.tid] : (ins.lista || []).map(x => x.id), hallado = null, tid = '';
+    try {
+        for (let t of tids) {
+            let r = await fetch(baseDB() + '/publico/ins/' + encodeURIComponent(t) + '/' + encodeURIComponent(f) + '.json');
+            if (!r.ok) continue; let j = await r.json();
+            if (j) { hallado = j; tid = t; break; }
+        }
+    } catch (x) { out.innerHTML = '<span class="text-red-700">No se pudo conectar. Inténtalo de nuevo.</span>'; return; }
+    if (!hallado) { out.innerHTML = '<span class="text-amber-800">No encontramos ese folio todavía. Si acabas de inscribirte, el organizador aún no la ha revisado: vuelve a consultar más tarde. Revisa que el folio esté bien escrito.</span>'; return; }
+    let cs = hallado.cs || {};
+    out.innerHTML = `<div class="font-bold">${esc(hallado.j || '')}</div>` + Object.keys(cs).map(c => {
+        let k = cs[c], sal = Math.max(0, (k.m || 0) - (k.ab || 0)), col = k.e === 'C' ? 'text-green-700' : k.e === 'R' ? 'text-red-700' : k.e === 'L' ? 'text-blue-700' : 'text-yellow-800';
+        let pago = !(k.m > 0) ? 'sin cuota' : sal <= 0 ? 'pagada ✔' : (k.ab > 0 ? 'abonado ' + pesos(k.ab) + ', falta ' + pesos(sal) : 'pago pendiente: ' + pesos(k.m));
+        return `<div class="border-t mt-1 pt-1"><b>${esc(k.n || c)}</b>: <b class="${col}">${esc(FOLIO_E[k.e] || 'Por revisar')}</b> · ${pago}</div>`;
+    }).join('');
+}
 function insCambio() {
+    espejoIns();
     if (tabActiva() !== 'Torneos' || !puedeEditar()) return;
     let ae = document.activeElement;
     if (ae && document.getElementById('tab_Torneos').contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
@@ -3108,6 +3179,7 @@ function htmlInscripciones(tid) {
             <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-gray-100" data-acc="qrins" data-id="${tid}">📲 QR / cartel</button>
             <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-gray-200" data-acc="cerrarins">Cerrar panel</button></div></div>
         <div class="text-xs text-gray-600 mb-2">Estado: <b>${esc(T.estado || '')}</b>${cierreVencido(T) ? ' · <b class="text-red-700">la fecha de cierre ya pasó (el formulario público ya no recibe inscripciones)</b>' : ''} · Cuota: <b>${esc(cuotaTxt(T) || 'sin definir (captúrala en Editar → Cooperación)')}</b>${/pareja/i.test(T.coopNota || '') ? ' (por pareja: se divide entre los dos jugadores)' : ''} · ${nIns} solicitud(es)</div>
+        ${htmlResumenIns(tid, todas, cats, T)}
         <div class="flex flex-wrap gap-3 items-center p-2 rounded bg-blue-50 text-sm mb-2"><span>Confirmados: cuota <b>${pesos(total.esp)}</b> · cobrado <b class="text-green-700">${pesos(total.cob)}</b> · por cobrar <b class="text-red-700">${pesos(Math.max(0, total.esp - total.cob))}</b></span>
             <button class="tor-btn ml-auto px-3 py-1 rounded text-xs font-bold bg-green-600 text-white" data-acc="pasar" data-id="${tid}" title="Pone a los confirmados en las categorías del torneo en operación">Pasar confirmados a las categorías</button>
             <label class="text-xs text-gray-700 w-full" title="Al marcar «Confirmada», el jugador entra solo a su categoría, a los grupos y a la programación"><input type="checkbox" ${autoPasarOn() ? 'checked' : ''} onchange="try{localStorage.setItem('tm_autopasar',this.checked?'1':'0')}catch(e){}"> Pasar a la categoría automáticamente al marcar «Confirmada» (solo con el torneo en operación)</label></div>
@@ -3313,6 +3385,7 @@ document.addEventListener('click', e => {
     let t = e.target, c = t.closest ? t.closest('button') : null;
     if (c && c.classList.contains('in-cerrar')) { cerrarInsc(); return; }
     if (c && c.classList.contains('in-print') && ins.rec) { imprimirRecibo(ins.rec); return; }
+    if (c && c.classList.contains('in-consulta')) { consultarFolio(); return; }
     if (c && c.classList.contains('in-wa-org') && ins.rec) { let n = telWhats((ins.T || {}).tel || ''); if (n) abrirEnlace('https://wa.me/' + n + '?text=' + encodeURIComponent('Hola, hice mi solicitud de inscripción:\n' + reciboTexto(ins.rec)), true); return; }
     if (c && c.classList.contains('in-sel')) { let x = ins.lista.find(y => y.id === c.dataset.t); if (x) { ins.T = x; ins.tid = x.id; ins.cerrado = false; ins.sel = { S: '', D: '', M: '' }; ins.par = {}; pintarInsc(); window.scrollTo(0, 0); } return; }
     if (t.id === 'in_enviar') enviarInsc();
