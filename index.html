@@ -3097,11 +3097,74 @@ function htmlResumenIns(tid, todas, cats, T) {
         if (e === 'S') filas.push({ nom: x.r.nombre, cat: catNomK(T.cats[c], c), f: folioDe(x.id), ts: x.r.ts || 0 });
     }));
     const box = (t, v, cl) => `<div class="rounded border px-3 py-1 text-center ${cl}"><div class="text-lg font-bold">${v}</div><div class="text-[11px]">${t}</div></div>`;
-    return `<div class="mb-2 p-2 rounded border bg-gray-50"><div class="text-sm font-bold text-gray-700 mb-1">📊 Estado de las solicitudes</div>
+    return `<div class="mb-2 p-2 rounded border bg-gray-50"><div class="flex flex-wrap justify-between items-center gap-2 mb-1"><div class="text-sm font-bold text-gray-700">📊 Estado de las solicitudes</div><button class="ins-rep bg-indigo-600 text-white px-3 py-1 rounded text-xs font-bold" data-t="${tid}">🖨 Reporte para imprimir / enviar</button></div>
         <div class="flex flex-wrap gap-2 mb-1">${box('Por revisar', n.S, 'bg-yellow-50 border-yellow-300 text-yellow-800')}${box('Confirmadas', n.C, 'bg-green-50 border-green-300 text-green-800')}${box('Lista de espera', n.L, 'bg-blue-50 border-blue-300 text-blue-800')}${box('Rechazadas', n.R, 'bg-red-50 border-red-300 text-red-800')}
         ${box('Pagadas', pagados, 'bg-white')}${box('Pago parcial', parc, 'bg-white')}${box('Sin pago', deben, 'bg-white')}</div>
         ${filas.length ? `<details class="text-xs"><summary class="cursor-pointer font-bold text-yellow-800">Ver las ${filas.length} por revisar</summary><ul class="mt-1 ml-4 list-disc">${filas.sort((a, b) => a.ts - b.ts).map(f => `<li>${esc(f.nom)} — ${esc(f.cat)} <span class="text-gray-500">(folio ${esc(f.f)}${f.ts ? ', ' + new Date(f.ts).toLocaleDateString('es-MX') : ''})</span></li>`).join('')}</ul></details>` : '<div class="text-xs text-green-700">No hay solicitudes por revisar.</div>'}
         <div class="text-[11px] text-gray-500 mt-1">Los jugadores pueden consultar su solicitud con su folio (el del comprobante) en el formulario de inscripción.</div></div>`;
+}
+function datosReporte(tid, filtro) {
+    const T = db.torneos[tid], cats = categorias.filter(c => T.cats && T.cats[c] && T.cats[c].on), cuota = cuotaDe(T);
+    let secs = [], tot = { n: 0, cu: 0, ab: 0 }, cnt = { S: 0, C: 0, L: 0, R: 0 };
+    cats.forEach(c => {
+        let k = T.cats[c], M = modPrueba(k), rows = [];
+        filasCat(tid, c).forEach(f => {
+            let e = f.g.e || 'S', cu = parseFloat(f.g.m != null ? f.g.m : cuota) || 0, ab = parseFloat(f.g.ab) || 0, sal = Math.max(0, cu - ab);
+            cnt[e] = (cnt[e] || 0) + 1;
+            if (filtro === 'S' && e !== 'S') return; if (filtro === 'C' && e !== 'C') return; if (filtro === 'D' && !(sal > 0 && e !== 'R')) return;
+            rows.push({ nom: f.nom, par: M === 'S' ? '' : (f.par ? f.par.nom : SE_BUSCA_TXT), tel: f.r.tel || '', e: FOLIO_E[e], cu, ab, sal, fol: folioDe(f.id) });
+            if (e !== 'R') { tot.n++; tot.cu += cu; tot.ab += ab; }
+        });
+        if (rows.length) secs.push({ cat: catNomK(k, c), rows });
+    });
+    return { T, secs, tot, cnt, filtro };
+}
+function reporteHTML(R) {
+    const nomF = { '': 'Todas las solicitudes', S: 'Solo por revisar', C: 'Solo confirmadas', D: 'Solo con saldo pendiente' }[R.filtro || ''];
+    return `<div style="font-family:Arial,sans-serif;font-size:12px;color:#000"><h2 style="margin:0">Reporte de inscripciones</h2>
+        <div style="font-size:14px;font-weight:bold">${esc(R.T.nombre || '')}</div>
+        <div style="color:#444;margin-bottom:6px">${esc(nomF)} · generado ${new Date().toLocaleString('es-MX')}</div>
+        <div style="margin-bottom:8px">Por revisar: <b>${R.cnt.S}</b> · Confirmadas: <b>${R.cnt.C}</b> · Lista de espera: <b>${R.cnt.L}</b> · Rechazadas: <b>${R.cnt.R}</b><br>
+        Cuota total: <b>${pesos(R.tot.cu)}</b> · Cobrado: <b>${pesos(R.tot.ab)}</b> · Por cobrar: <b>${pesos(Math.max(0, R.tot.cu - R.tot.ab))}</b> <span style="color:#666">(sin contar rechazadas)</span></div>
+        ${R.secs.map(sc => `<div style="font-weight:bold;margin-top:8px">${esc(sc.cat)}</div><table style="width:100%;border-collapse:collapse"><thead><tr style="background:#eee">${['#', 'Jugador', 'Pareja', 'Celular', 'Estado', 'Cuota', 'Abonado', 'Saldo', 'Folio'].map(h => `<th style="border:1px solid #999;padding:2px 4px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>
+        ${sc.rows.map((r, i) => `<tr><td style="border:1px solid #999;padding:2px 4px">${i + 1}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.nom)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.par)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.tel)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.e)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right">${pesos(r.cu)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right">${pesos(r.ab)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right;${r.sal > 0 ? 'font-weight:bold' : ''}">${pesos(r.sal)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.fol)}</td></tr>`).join('')}</tbody></table>`).join('') || '<p>No hay solicitudes con ese filtro.</p>'}</div>`;
+}
+function reporteTexto(R) {
+    let t = '*Reporte de inscripciones*\n' + (R.T.nombre || '') + '\nPor revisar ' + R.cnt.S + ' · Confirmadas ' + R.cnt.C + ' · Espera ' + R.cnt.L + ' · Rechazadas ' + R.cnt.R + '\nCuota ' + pesos(R.tot.cu) + ' · Cobrado ' + pesos(R.tot.ab) + ' · Por cobrar ' + pesos(Math.max(0, R.tot.cu - R.tot.ab)) + '\n';
+    R.secs.forEach(sc => { t += '\n*' + sc.cat + '*\n'; sc.rows.forEach((r, i) => { t += (i + 1) + '. ' + r.nom + (r.par ? ' / ' + r.par : '') + ' — ' + r.e + (r.sal > 0 ? ' (debe ' + pesos(r.sal) + ')' : ' ✔') + '\n'; }); });
+    return t;
+}
+function reporteCSV(R) {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    let l = [['Categoría', 'Jugador', 'Pareja', 'Celular', 'Estado', 'Cuota', 'Abonado', 'Saldo', 'Folio'].map(q).join(',')];
+    R.secs.forEach(sc => sc.rows.forEach(r => l.push([sc.cat, r.nom, r.par, r.tel, r.e, r.cu, r.ab, r.sal, r.fol].map(q).join(','))));
+    return '﻿' + l.join('\r\n');
+}
+function abrirReporteIns(tid) {
+    let old = document.getElementById('modal_reporte'); if (old) old.remove();
+    let m = document.createElement('div'); m.id = 'modal_reporte';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;overflow:auto;padding:16px';
+    m.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:900px;margin:10px auto;padding:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><select id="rp_f" class="border rounded p-1 text-sm"><option value="">Todas</option><option value="S">Por revisar</option><option value="C">Confirmadas</option><option value="D">Con saldo pendiente</option></select>
+        <button id="rp_print" class="bg-green-600 text-white px-3 py-1 rounded font-bold text-sm">🖨 Imprimir / guardar PDF</button>
+        <button id="rp_wa" class="bg-emerald-500 text-white px-3 py-1 rounded font-bold text-sm">💬 WhatsApp</button>
+        <button id="rp_csv" class="bg-blue-600 text-white px-3 py-1 rounded font-bold text-sm">⬇ Excel (CSV)</button>
+        <button id="rp_close" class="bg-gray-200 px-3 py-1 rounded font-bold text-sm ml-auto">Cerrar</button></div>
+        <div id="rp_cuerpo" style="overflow-x:auto"></div></div>`;
+    document.body.appendChild(m);
+    let R; const pint = () => { R = datosReporte(tid, m.querySelector('#rp_f').value); m.querySelector('#rp_cuerpo').innerHTML = reporteHTML(R); };
+    pint();
+    m.querySelector('#rp_f').onchange = pint;
+    m.querySelector('#rp_close').onclick = () => m.remove();
+    m.querySelector('#rp_print').onclick = () => {
+        let box = document.getElementById('recibo_print'); box.innerHTML = reporteHTML(R);
+        document.body.classList.add('imprimiendo');
+        let fin = () => { document.body.classList.remove('imprimiendo'); box.innerHTML = ''; window.removeEventListener('afterprint', fin); };
+        window.addEventListener('afterprint', fin);
+        setTimeout(() => { try { window.print(); } catch (e) {} setTimeout(() => { if (document.body.classList.contains('imprimiendo')) fin(); }, 1500); }, 50);
+    };
+    m.querySelector('#rp_wa').onclick = () => abrirEnlace('https://wa.me/?text=' + encodeURIComponent(reporteTexto(R)), true);
+    m.querySelector('#rp_csv').onclick = () => { let b = new Blob([reporteCSV(R)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'inscripciones_' + (R.T.nombre || 'torneo').replace(/[^\w]+/g, '_') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); };
 }
 function htmlConsultaIns() {
     return `<div class="mt-4 p-3 rounded border bg-blue-50"><div class="text-sm font-bold text-blue-800 mb-1">🔎 Consultar el estado de mi solicitud</div>
@@ -3373,6 +3436,7 @@ document.addEventListener('click', async e => {
         if (v === 'C') _miCambio[tid + '|' + id + '|' + c] = Date.now();
         await gestSet(tid, id, c, { e: v }); setTimeout(autoPasarPendientes, 50); return;
     }
+    if (t.classList.contains('ins-rep')) { abrirReporteIns(tid); return; }
     if (t.classList.contains('ins-rec')) { let r = reciboDePago(tid, id); if (r) abrirRecibo(r, r.tel); return; }
     if (t.classList.contains('ins-perfil')) {
         let r = (perf.ins[tid] || {})[id]; if (!r) return;
