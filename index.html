@@ -743,6 +743,7 @@ function pintarCapturistas() {
         else if (n === 0) acc = btn('aprobar', u, 'Autorizar', 'bg-green-600 text-white hover:bg-green-700') + ' ' + btn('rechazar', u, 'Rechazar', 'bg-gray-200 text-gray-800 hover:bg-gray-300');
         else if (n === 1) acc = btn('revocar', u, 'Quitar permiso', 'bg-gray-200 text-gray-800 hover:bg-gray-300') + ' ' + btn('admin', u, 'Hacer administrador', 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200');
         else acc = btn('noadmin', u, 'Quitar administrador', 'bg-gray-200 text-gray-800 hover:bg-gray-300');
+        if (!yo && n > 0 && /^[^@\s]+@[^@\s]+$/.test(m.email || '')) acc += ' ' + btn('reset', u, '🔑 Enviar enlace de contraseña', 'bg-blue-50 text-blue-800 border border-blue-300 hover:bg-blue-100');
         return `<tr class="border-b"><td class="p-2 border font-bold text-gray-700">${esc(m.nombre || '(sin nombre)')}</td><td class="p-2 border">${esc(m.email || u)}</td><td class="p-2 border">${etiqueta}</td><td class="p-2 border whitespace-nowrap">${acc}</td></tr>`;
     }).join('');
     document.getElementById('tab_Capturistas').innerHTML = `<div class="bg-white p-4 rounded-lg shadow-md">
@@ -758,6 +759,11 @@ function pintarCapturistas() {
 
 function accionCapturista(acc, uid) {
     let m = nube.marc[uid] || {}, quien = m.nombre || m.email || uid, c = {};
+    if (acc === 'reset') {
+        if (!m.email || !confirm(`¿Enviar a ${m.email} un correo para que ${quien} cree una contraseña nueva?\n\n(Nadie puede ver su contraseña actual; esto le permite poner otra.)`)) return;
+        nube.api.sendPasswordResetEmail(nube.auth, m.email).then(() => alert('Listo: se envió el correo a ' + m.email + '. Pídele que revise también spam.')).catch(e => alert('No se pudo enviar el correo: ' + ((e && e.code) || e)));
+        return;
+    }
     if (acc === 'aprobar') c['marcadores/' + uid + '/aprobado'] = true;
     else if (acc === 'revocar') c['marcadores/' + uid + '/aprobado'] = false;
     else if (acc === 'rechazar') { if (!confirm(`¿Eliminar la solicitud de ${quien}?`)) return; c['marcadores/' + uid] = null; }
