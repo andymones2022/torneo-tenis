@@ -3498,6 +3498,80 @@ document.addEventListener('change', e => {
     else if (t.classList.contains('in-par')) ins.par[t.dataset.c][t.dataset.f] = t.value;
 });
 
+/* ---------- Marcadores de las canchas (ESP32 a través del Worker) ---------- */
+const MARC_DEF = { url: 'https://marcadores-club.andymexico58.workers.dev', key: '', max: 14, auto: 0, map: '' };
+function marcCfg() { try { return Object.assign({}, MARC_DEF, JSON.parse(localStorage.getItem('marc_cfg') || '{}')); } catch (e) { return Object.assign({}, MARC_DEF); } }
+function marcSet(o) { try { localStorage.setItem('marc_cfg', JSON.stringify(Object.assign(marcCfg(), o))); } catch (e) {} }
+function marcListo() { let c = marcCfg(); return !!(String(c.url).trim() && String(c.key).trim()); }
+/* 'Cancha 3' -> 'C03'. La tabla de equivalencias permite nombres que no traen número. */
+function idCancha(nom) {
+    const k = x => String(x || '').trim().toLowerCase();
+    let cfg = marcCfg(), n = String(nom || '').trim(), m = {};
+    String(cfg.map || '').split('\n').forEach(l => { let p = l.split('='); if (p.length === 2 && p[1].trim()) m[k(p[0])] = p[1].trim().toUpperCase(); });
+    if (m[k(n)]) return m[k(n)];
+    let d = parseInt(n.replace(/\D/g, '')) || 0;
+    return (d >= 1 && d <= 14) ? 'C' + String(d).padStart(2, '0') : '';
+}
+/* Apellido para el display: sin acentos, en mayúsculas y sin nombres de pila. */
+function apellidoCorto(s) {
+    let p = String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(x => x);
+    if (!p.length) return '';
+    if (p.length >= 4) return p[p.length - 2];
+    if (p.length >= 2) return p[1];
+    return p[0];
+}
+function cortoNom(s, max) {
+    max = Math.max(6, Math.min(24, parseInt(max) || 14));
+    let partes = String(s || '').split('/').map(x => apellidoCorto(x)).filter(x => x);
+    if (!partes.length) return '';
+    let txt = partes.join('/');
+    if (txt.length <= max) return txt;
+    if (partes.length === 1) return txt.slice(0, max);
+    let n = Math.max(3, Math.floor((max - (partes.length - 1)) / partes.length));
+    return partes.map(x => x.slice(0, n)).join('/').slice(0, max);
+}
+function pidPartido(cat, key) { return (cat + '-' + key).replace(/[^A-Za-z0-9.\-]/g, '-').slice(0, 24); }
+async function enviarCancha(cat, key, silencio) {
+    let cfg = marcCfg();
+    if (!marcListo()) { if (!silencio) alert('Primero captura la dirección del tablero y la llave de administrador en Programación → Marcadores de las canchas.'); return false; }
+    let hr = (db.horario[cat] || {})[key] || {}, id = idCancha(hr.c);
+    if (!id) { if (!silencio) alert(hr.c ? 'No sé qué marcador es "' + hr.c + '". Escribe la equivalencia en Marcadores de las canchas (por ejemplo: ' + hr.c + '=C07).' : 'Ese partido todavía no tiene cancha asignada.'); return false; }
+    let f = todosLosPartidos().find(x => x.cat === cat && x.key === key);
+    if (!f) { if (!silencio) alert('No encontré ese partido.'); return false; }
+    let F = normFmt(db.formato[cat]), fase = faseDeKey(key), modo = F[fase];
+    let body = { pid: pidPartido(cat, key), a: cortoNom(f.j1, cfg.max), b: cortoNom(f.j2, cfg.max),
+        bo: modo === 'sets' ? 3 : 1, na: F['v' + fase] ? 0 : 1, fs: modo === 'sets' ? 1 : 0 };
+    try {
+        let r = await fetch(String(cfg.url).trim().replace(/\/+$/, '') + '/api/asignar/' + id,
+            { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': String(cfg.key).trim() }, body: JSON.stringify(body) });
+        if (r.status === 401 || r.status === 403) throw new Error('la llave de administrador no es válida');
+        if (!r.ok) throw new Error('el tablero respondió error ' + r.status);
+        if (!silencio) avisoFlotante('📺 ' + id + ': ' + body.a + ' vs ' + body.b);
+        return true;
+    } catch (x) {
+        if (!silencio) alert('No se pudo mandar al marcador ' + id + ': ' + x.message);
+        return false;
+    }
+}
+/* Siguiente partido del mismo día y la misma cancha que todavía no tiene resultado */
+function siguienteEnCancha(cat, key) {
+    let hr = (db.horario[cat] || {})[key] || {};
+    if (!hr.c || !hr.d || !hr.h) return null;
+    let lista = todosLosPartidos().map(m => ({ m, h: (db.horario[m.cat] || {})[m.key] || {} }))
+        .filter(x => x.h.c === hr.c && x.h.d === hr.d && x.h.h > hr.h && !(db.scores[x.m.cat] || {})[x.m.key])
+        .sort((a, b) => String(a.h.h).localeCompare(String(b.h.h)));
+    return lista.length ? lista[0].m : null;
+}
+function autoSiguienteCancha(cat, key) {
+    if (!marcCfg().auto || !marcListo()) return;
+    let s = siguienteEnCancha(cat, key);
+    if (s) enviarCancha(s.cat, s.key, true);
+}
+document.addEventListener('click', e => {
+    let b = e.target.closest && e.target.closest('.marc-env');
+    if (b) { e.preventDefault(); enviarCancha(b.dataset.cat, b.dataset.key); }
+});
+
 /* ---------- Programación de horarios y asignación de canchas ---------- */
 const DURACIONES = [60, 75, 90, 105, 120, 135, 150, 165, 180];
 let progFiltroCat = '', progFiltroTxt = '';
@@ -3682,6 +3756,7 @@ function renderProg() {
                 ${lista.length ? `<br>Del ${fechaCorta(C.f1)} al ${fechaCorta(C.f2)} hay <b>${diasDisp}</b> día(s) de juego con lugar para <b>${capacidad}</b> partidos.` : ''}
                 ${lista.length && total > capacidad ? '<div class="text-red-700 font-bold mt-1">⚠️ No caben en las fechas indicadas: agrega canchas, días, amplía el horario o reduce el tiempo por partido.</div>' : ''}
             </div>
+            ${htmlAjustesMarcadores()}
             <div class="mt-3 flex flex-wrap gap-2 items-center">
                 <button onclick="generarProgramacion()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded text-sm font-bold shadow-sm">⚙️ Generar programación</button>
                 <button onclick="borrarProgramacion()" class="bg-red-100 text-red-700 border border-red-300 px-3 py-2 rounded text-sm font-bold hover:bg-red-200">Borrar programación</button>
@@ -3736,9 +3811,10 @@ function renderProg() {
             <td class="p-1 border text-center font-bold text-green-800">${esc(catNombre(f.cat))}</td>
             <td class="p-1 border">${esc(f.fase)}</td>
             <td class="p-1 border font-bold text-gray-700">${esc(f.j1)} <span class="text-gray-400 font-normal">vs</span> ${esc(f.j2)}</td>
-            <td class="p-1 border text-center">${res}</td></tr>`;
+            <td class="p-1 border text-center">${res}</td>
+            ${admin ? `<td class="p-1 border text-center no-print">${f.hr.c ? `<button class="marc-env rounded bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-0.5 text-xs font-bold" data-cat="${f.cat}" data-key="${f.key}" title="Mandar los nombres al marcador de ${esc(f.hr.c)}">📺 Enviar</button>` : ''}</td>` : ''}</tr>`;
     };
-    const cab = `<thead><tr class="bg-gray-100 text-gray-600 text-left">${admin ? '<th class="p-1 border no-print">Fecha</th>' : ''}<th class="p-1 border">Hora</th><th class="p-1 border">Cancha</th><th class="p-1 border">Cat.</th><th class="p-1 border">Fase</th><th class="p-1 border">Partido</th><th class="p-1 border">Marcador</th></tr></thead>`;
+    const cab = `<thead><tr class="bg-gray-100 text-gray-600 text-left">${admin ? '<th class="p-1 border no-print">Fecha</th>' : ''}<th class="p-1 border">Hora</th><th class="p-1 border">Cancha</th><th class="p-1 border">Cat.</th><th class="p-1 border">Fase</th><th class="p-1 border">Partido</th><th class="p-1 border">Marcador</th>${admin ? '<th class="p-1 border no-print">Marcador</th>' : ''}</tr></thead>`;
     let dias = Array.from(new Set(prog.map(f => f.hr.d)));
     dias.forEach(d => {
         html += `<div class="prog-dia mb-5"><h3 class="font-bold text-green-800 bg-green-50 px-3 py-1 rounded mb-1">${fechaLarga(d)}</h3>
@@ -3751,6 +3827,22 @@ function renderProg() {
     html += `</div>`;
     cont.innerHTML = html;
     filtrarProg();
+}
+
+function htmlAjustesMarcadores() {
+    let c = marcCfg();
+    const lab = t => `<label class="text-xs font-semibold text-gray-600">${t}</label>`;
+    return `<details class="mt-3 border rounded p-2 no-print" ${marcListo() ? '' : ''}>
+        <summary class="cursor-pointer text-sm font-bold text-green-800">📺 Marcadores de las canchas (ESP32) ${marcListo() ? '<span class="text-xs font-normal text-green-700">· configurado</span>' : '<span class="text-xs font-normal text-gray-500">· sin configurar</span>'}</summary>
+        <div class="grid gap-3 mt-2" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
+            <div>${lab('Dirección del tablero')}<input class="field text-sm" value="${esc(c.url)}" onchange="marcSet({url:this.value})"></div>
+            <div>${lab('Llave de administrador')}<input type="password" class="field text-sm" value="${esc(c.key)}" placeholder="se guarda solo aquí" onchange="marcSet({key:this.value});renderProgramacion()"></div>
+            <div>${lab('Caracteres por renglón del display')}<input type="number" min="6" max="24" class="field text-sm" value="${parseInt(c.max) || 14}" onchange="marcSet({max:this.value})"></div>
+            <div>${lab('Equivalencias cancha = marcador (opcional)')}<textarea rows="2" class="field text-xs" placeholder="Cancha Central=C07" onchange="marcSet({map:this.value})">${esc(c.map)}</textarea></div>
+        </div>
+        <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" ${c.auto ? 'checked' : ''} onchange="marcSet({auto:this.checked?1:0})"> Al capturar un resultado, mandar solo el siguiente partido de esa cancha</label>
+        <p class="text-xs text-gray-500 mt-1">La llave se guarda <b>únicamente en este navegador</b> (no viaja al sitio ni se publica). Sin equivalencias, «Cancha 3» se manda al marcador <b>C03</b>.</p>
+    </details>`;
 }
 
 function filtrarProg() {
@@ -4295,6 +4387,7 @@ document.addEventListener('input', e => {
         if (val) { db.scores[cat][key] = val; let w = container.querySelector('.wo-select'); if (w) w.value = ''; } else delete db.scores[cat][key];
         if (db.layout[cat] == null && val) db.layout[cat] = computeCat(cat).numGroups;
         saveDB(); updateStandings(cat);
+        if (val) autoSiguienteCancha(cat, key);
     }
 });
 
