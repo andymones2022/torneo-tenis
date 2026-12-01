@@ -3018,6 +3018,7 @@ function catPorEtiqueta(pre) {
     return c ? { tid, c, T } : null;
 }
 /* lugar que ocupa un inscrito en la lista de su categoría (-1 si no está) */
+function fechaIns(r) { let t = parseInt(r && r.ts) || 0; return t ? new Date(t).toLocaleString('es-MX', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'sin fecha'; }
 function dupNombre(rows, f) { let k = claveNom(f.nom); return rows.some(x => x.id !== f.id && claveNom(x.nom) === k); }
 function lugarEnLista(c, f) {
     let k = claveNom(f.nom);
@@ -3261,7 +3262,7 @@ function htmlInscripciones(tid) {
                     <td class="p-1 border"><input type="number" min="0" class="ins-m border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${m}"></td>
                     <td class="p-1 border"><input type="number" min="0" class="ins-ab border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${ab || ''}"><button class="ins-pag ml-1 underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Marcar pagado completo">todo</button></td>
                     <td class="p-1 border"><select class="ins-mt border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">—</option>${['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map(v => opt(v, v, f.g.mt)).join('')}</select></td>
-                    <td class="p-1 border"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? '<div class="text-red-700 font-bold" title="Hay otro inscrito con el mismo nombre en esta categoría">⚠ nombre repetido</div>' : ''}</td>
+                    <td class="p-1 border"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? `<div class="text-red-700 font-bold">⚠ nombre repetido</div><div class="text-gray-600 text-[11px]">recibida ${fechaIns(f.r)} · folio ${folioDe(f.id)}</div><button class="ins-borrar rounded bg-red-600 text-white px-2 py-0.5 font-bold mt-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra esta solicitud completa; la otra con el mismo nombre no se toca">🗑 Borrar esta solicitud</button>` : ''}</td>
                     <td class="p-1 border whitespace-nowrap">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button> <button class="ins-del text-red-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar esta categoría de la inscripción">✕</button></td></tr>`;
             }).join('')}</tbody></table></div></div>`;
     });
@@ -3445,6 +3446,16 @@ document.addEventListener('click', async e => {
     let t = e.target; if (!t.classList || !t.dataset || !t.dataset.t) return;
     let tid = t.dataset.t, id = t.dataset.id, c = t.dataset.c;
     if (t.classList.contains('ins-pag')) { let T = db.torneos[tid], g = gestDe(tid, id, c), m = g.m != null ? g.m : cuotaDe(T); await gestSet(tid, id, c, { ab: m || null, fp: new Date().toISOString().slice(0, 10) }); return; }
+    if (t.classList.contains('ins-borrar')) {
+        let r = (perf.ins[tid] || {})[id]; if (!r) return;
+        let cats = Object.keys(r.p || {}).length;
+        if (!confirm(`¿Borrar por completo la solicitud de "${r.nombre}"?\n\nRecibida: ${fechaIns(r)}\nFolio: ${folioDe(id)}\nCategorías: ${cats}\n\nSe quita de todas sus categorías y no se puede deshacer.\nLa otra solicitud con el mismo nombre NO se toca.`)) return;
+        try {
+            await nube.api.update(nube.api.ref(nube.rtdb), { ['inscripciones/' + tid + '/' + id]: null, ['gest/' + tid + '/' + id]: null });
+            avisoFlotante('🗑 Solicitud borrada: ' + r.nombre);
+        } catch (x) { alert('No se pudo borrar: ' + x.message); }
+        return;
+    }
     if (t.classList.contains('ins-del')) {
         let r = (perf.ins[tid] || {})[id]; if (!r || !confirm(`¿Quitar esta categoría de la inscripción de "${r.nombre}"? No se puede deshacer.`)) return;
         let up = { ['gest/' + tid + '/' + id + '/' + c]: null };
