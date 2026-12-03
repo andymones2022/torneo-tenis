@@ -3305,6 +3305,18 @@ function htmlAsignar(tid, c, f, rows, k) {
     if (!cand.length) return '';
     return `<div class="mt-1"><select class="ins-asig border rounded p-0.5 text-amber-900 bg-amber-50" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Elige a alguien de Perfiles con nivel parecido; queda inscrito y confirmado como su pareja"><option value="">Asignar compañero de Perfiles…</option>${cand.map(x => `<option value="${x.i}">${esc(perf.meta[x.i].nombre)}${nivelTxt(perf.meta[x.i]) ? ' · ' + esc(nivelTxt(perf.meta[x.i])) : ''}</option>`).join('')}</select></div>`;
 }
+/* Deja a esos inscritos realmente sin pareja: borra el enlace que puso el administrador y
+   también el nombre de pareja que el propio jugador escribió en su solicitud. Sin esto la
+   pareja se volvía a armar sola con lo que decía la inscripción. */
+function updSoltar(tid, c, ids) {
+    let up = {};
+    (ids || []).filter(i => i).forEach(i => {
+        up['gest/' + tid + '/' + i + '/' + c + '/pj'] = null;
+        let b = 'inscripciones/' + tid + '/' + i + '/p/' + c + '/';
+        up[b + 'par'] = null; up[b + 'pr'] = null; up[b + 'pn'] = null; up[b + 'sp'] = true;
+    });
+    return up;
+}
 /* Empareja a dos inscritos de la misma categoría. Si alguno ya tenía pareja, la deshace
    primero, para que nadie quede emparejado con dos personas a la vez. */
 async function emparejar(tid, id, c, otro) {
@@ -3319,8 +3331,12 @@ async function emparejar(tid, id, c, otro) {
     if (sueltos.length) txt += '\n\nEsa pareja se deshace y ' + (sueltos.length > 1 ? 'ellos vuelven' : sueltos[0] + ' vuelve') + ' a la lista de quienes buscan compañero.';
     if (!confirm(txt)) { renderTorneos(); return; }
     const toco = i => { _miCambio[tid + '|' + i + '|' + c] = Date.now(); };
-    if (prevA) { await gestSet(tid, prevA.id, c, { pj: '' }); toco(prevA.id); }
-    if (prevB) { await gestSet(tid, prevB.id, c, { pj: '' }); toco(prevB.id); }
+    if (prevA || prevB) {
+        let sueltosIds = [prevA && prevA.id, prevB && prevB.id].filter(x => x);
+        try { await nube.api.update(nube.api.ref(nube.rtdb), updSoltar(tid, c, sueltosIds)); }
+        catch (x) { alert('No se pudo deshacer la pareja anterior: ' + x.message); return; }
+        sueltosIds.forEach(toco);
+    }
     await gestSet(tid, id, c, { pj: otro }); await gestSet(tid, otro, c, { pj: id });
     toco(id); toco(otro);
     avisoFlotante('🤝 ' + A.nom + ' + ' + B.nom);
@@ -3329,10 +3345,12 @@ async function emparejar(tid, id, c, otro) {
 async function deshacerPareja(tid, id, c) {
     let rows = filasCat(tid, c), A = rows.find(x => x.id === id); if (!A) return;
     let B = A.g.pj ? rows.find(x => x.id === A.g.pj) : (A.par && A.par.row ? A.par.row : null);
-    if (!confirm('¿Deshacer la pareja de «' + A.nom + '»' + (B ? ' con «' + B.nom + '»' : '') + '?\n\nLos dos vuelven a la lista de quienes buscan compañero.')) return;
+    if (!confirm('¿Deshacer la pareja de «' + A.nom + '»' + (B ? ' con «' + B.nom + '»' : '') + '?\n\nSe borra el enlace y también el nombre de pareja que escribieron en su solicitud.\nLos dos vuelven a la lista de quienes buscan compañero.')) return;
     const toco = i => { _miCambio[tid + '|' + i + '|' + c] = Date.now(); };
-    await gestSet(tid, id, c, { pj: '' }); toco(id);
-    if (B) { await gestSet(tid, B.id, c, { pj: '' }); toco(B.id); }
+    let ids = [id, B && B.id].filter(x => x);
+    try { await nube.api.update(nube.api.ref(nube.rtdb), updSoltar(tid, c, ids)); }
+    catch (x) { alert('No se pudo deshacer: ' + x.message); return; }
+    ids.forEach(toco);
     avisoFlotante('Pareja deshecha · pulsa «Pasar confirmados a las categorías» para actualizar el cuadro');
 }
 async function asignarCompanero(tid, id, c, pid) {
