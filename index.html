@@ -3294,16 +3294,26 @@ function distNivel(a, b) {
     return [9, 0];
 }
 function htmlAsignar(tid, c, f, rows, k) {
-    if (!perf.listo || !f.pf || !f.pf.id) return '';
-    let mia = perf.meta[f.pf.id], insCat = listaIns(tid).filter(x => x.r.p && x.r.p[c]);
+    if (!perf.listo) return '';
+    let miId = (f.pf && f.pf.id) || '';   /* puede no tener perfil: entonces no hay nivel que comparar */
+    let mia = miId ? perf.meta[miId] : null, insCat = listaIns(tid).filter(x => x.r.p && x.r.p[c]);
     let usados = new Set(insCat.map(x => perfilDeIns(x.r).id).filter(x => x));
     let nombresYa = new Set(insCat.map(x => normN(x.r.nombre)));   /* los que ya se inscribieron aunque no se hayan vinculado */
-    let rama = k && k.rama, cand = Object.keys(perf.meta).filter(i => i !== f.pf.id && !usados.has(i) && !nombresYa.has(normN(perf.meta[i].nombre))).filter(i => {
+    let rama = k && k.rama, cand = Object.keys(perf.meta).filter(i => i !== miId && !usados.has(i) && !nombresYa.has(normN(perf.meta[i].nombre))).filter(i => {
         let sx = perf.meta[i].sexo; if (!rama || !sx) return true;
         return rama === 'M' ? (mia && mia.sexo ? sx !== mia.sexo : true) : sx === rama;
     }).map(i => ({ i, d: distNivel(mia, perf.meta[i]) })).sort((x, y) => x.d[0] - y.d[0] || x.d[1] - y.d[1] || String(perf.meta[x.i].nombre).localeCompare(perf.meta[y.i].nombre, 'es')).slice(0, 40);
     if (!cand.length) return '';
-    return `<div class="mt-1"><select class="ins-asig border rounded p-0.5 text-amber-900 bg-amber-50" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Elige a alguien de Perfiles con nivel parecido; queda inscrito y confirmado como su pareja"><option value="">Asignar compañero de Perfiles…</option>${cand.map(x => `<option value="${x.i}">${esc(perf.meta[x.i].nombre)}${nivelTxt(perf.meta[x.i]) ? ' · ' + esc(nivelTxt(perf.meta[x.i])) : ''}</option>`).join('')}</select></div>`;
+    /* De qué otra categoría del torneo viene cada candidato, para poder traer a un jugador
+       de categoría menor (o mayor) como pareja. */
+    let otras = {};
+    (db.torneos[tid].cats ? categorias : []).forEach(c2 => {
+        if (c2 === c || !(db.torneos[tid].cats[c2] && db.torneos[tid].cats[c2].on)) return;
+        listaIns(tid).filter(x => x.r.p && x.r.p[c2]).forEach(x => {
+            let pi = perfilDeIns(x.r).id; if (pi) otras[pi] = otras[pi] || catTitulo(c2);
+        });
+    });
+    return `<div class="mt-1"><select class="ins-asig border rounded p-0.5 text-amber-900 bg-amber-50" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Trae a cualquier jugador con perfil, aunque sea de otra categoría o no esté inscrito; queda inscrito aquí y confirmado como su pareja"><option value="">Traer compañero de otra categoría o de Perfiles…</option>${cand.map(x => `<option value="${x.i}">${esc(perf.meta[x.i].nombre)}${nivelTxt(perf.meta[x.i]) ? ' · ' + esc(nivelTxt(perf.meta[x.i])) : ''}${otras[x.i] ? ' · ya inscrito en ' + esc(otras[x.i]) : ''}</option>`).join('')}</select></div>`;
 }
 /* Deja a esos inscritos realmente sin pareja: borra el enlace que puso el administrador y
    también el nombre de pareja que el propio jugador escribió en su solicitud. Sin esto la
