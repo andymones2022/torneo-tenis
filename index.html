@@ -3255,7 +3255,7 @@ function htmlInscripciones(tid) {
                 let par = '—';
                 if (M !== 'S') {
                     let p = f.par, libres = rows.filter(x => x.id !== f.id && !x.g.pj && !(x.par && x.par.mutua));
-                    par = p ? `${esc(p.nom)} ${p.mutua ? '<span class="text-green-700" title="Ambos se nombraron">✔ confirmada</span>' : '<span class="text-amber-700">⏳ sin confirmar</span>'}<button class="ins-despj underline text-red-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Deshacer esta pareja: los dos vuelven a la lista de quienes buscan compañero">deshacer</button>` : '<span class="text-red-700">sin pareja</span>';
+                    par = p ? `${esc(p.nom)} ${p.mutua ? '<span class="text-green-700" title="Ambos se nombraron">✔ confirmada</span>' : (!p.row ? '<span class="text-red-700" title="Escribió ese nombre en su solicitud, pero esa persona no está inscrita en esta categoría">⚠ no está inscrito aquí</span>' : '<span class="text-amber-700">⏳ sin confirmar</span>')}<button class="ins-despj underline text-red-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Deshacer esta pareja: los dos vuelven a la lista de quienes buscan compañero">deshacer</button>` : '<span class="text-red-700">sin pareja</span>';
                     if (!p || !p.mutua) par += `<div><select class="ins-pj border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">Emparejar con…</option>${libres.map(x => `<option value="${x.id}">${esc(x.nom)}</option>`).join('')}</select>${libres.length ? ` <span class="text-[11px] text-gray-500">${libres.length} libre${libres.length > 1 ? 's' : ''}</span>` : ' <span class="text-[11px] text-gray-500">nadie libre todavía</span>'}${p && p.pid && perf.meta[p.pid] && (perf.meta[p.pid].tel) ? ` <button class="ins-wapar underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">avisar a su pareja</button>` : ''}</div>`;
                 }
                 if (M !== 'S' && (!f.par || !f.par.mutua)) par += htmlAsignar(tid, c, f, rows, k);
@@ -3456,8 +3456,13 @@ function pasarConfirmados(tid, filtro, auto) {
             if (!D) nombre = f.nom;
             else {
                 let p = f.par;
-                if (!p || (p.row && p.row.g.e !== 'C')) {
-                    let fn = claveNom(f.nom), pn = (p && p.nom) ? claveNom(p.nom) : '';
+                /* Hace falta que el compañero esté inscrito en ESTA categoría y confirmado.
+                   Un nombre escrito en la solicitud, de alguien que no se inscribió o que ya se
+                   fue a otra categoría, no basta: si no, se arman parejas fantasma. */
+                if (!p || !p.row || p.row.g.e !== 'C') {
+                    /* pn solo cuenta si ese compañero de verdad está inscrito en la categoría:
+                       un nombre suelto no debe conservar la pareja escrita en el cuadro. */
+                    let fn = claveNom(f.nom), pn = (p && p.row && p.nom) ? claveNom(p.nom) : '';
                     /* Solo se deja como está si en el cuadro ya aparece junto a SU pareja actual.
                        Si aparece con otra persona es un resto de una pareja deshecha: abajo se
                        limpia ese casillero y vuelve a la lista como «SE BUSCA COMPAÑERO». */
