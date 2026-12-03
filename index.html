@@ -3365,14 +3365,36 @@ async function deshacerPareja(tid, id, c) {
 }
 async function asignarCompanero(tid, id, c, pid) {
     let T = db.torneos[tid], m = perf.meta[pid], f = filasCat(tid, c).find(x => x.id === id); if (!T || !m || !f) return;
-    if (!confirm('¿Inscribir a «' + m.nombre + '» como pareja de «' + f.nom + '» y confirmar a los dos?')) return;
     let M = modPrueba(T.cats[c]), existente = listaIns(tid).find(z => perfilDeIns(z.r).id === pid);
+    const PRU = { S: 'singles', D: 'dobles', M: 'mixtos' };
+    /* Cada jugador juega una sola categoría de cada prueba (así lo pide el formulario de
+       inscripción: «Dobles, puedes elegir una»). Si ya está en otra de la misma prueba,
+       esto es un cambio de categoría: hay que sacarlo de la anterior y soltar a su ex pareja. */
+    let otraC = '', exPar = null;
+    if (existente) {
+        otraC = Object.keys(existente.r.p || {}).find(c2 => c2 !== c && T.cats && T.cats[c2] && (existente.r.p[c2] || {}).m === M) || '';
+        if (otraC) { let yo = filasCat(tid, otraC).find(z => z.id === existente.id); exPar = (yo && yo.par && yo.par.row) || null; }
+    }
+    let aviso = '¿Inscribir a «' + m.nombre + '» como pareja de «' + f.nom + '» en «' + catTitulo(c) + '» y confirmar a los dos?';
+    if (otraC) aviso += '\n\n⚠ «' + m.nombre + '» ya está en «' + catTitulo(otraC) + '»'
+        + (exPar ? ' haciendo pareja con «' + exPar.nom + '»' : '')
+        + '.\nCada jugador juega una sola categoría de ' + (PRU[M] || 'esa prueba')
+        + ', así que se le quita la anterior'
+        + (exPar ? ' y «' + exPar.nom + '» vuelve a buscar compañero' : '') + '.';
+    if (!confirm(aviso)) return;
     let nid = existente ? existente.id : 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), x = { m: M, par: f.nom }, up = {};
+    if (otraC) {
+        up['inscripciones/' + tid + '/' + existente.id + '/p/' + otraC] = null;
+        up['gest/' + tid + '/' + existente.id + '/' + otraC] = null;
+        if (exPar) { Object.assign(up, updSoltar(tid, otraC, [exPar.id])); _miCambio[tid + '|' + exPar.id + '|' + otraC] = Date.now(); }
+        _miCambio[tid + '|' + existente.id + '|' + otraC] = Date.now();
+    }
     if (existente) up['inscripciones/' + tid + '/' + nid + '/p/' + c] = x;
     else up['inscripciones/' + tid + '/' + nid] = { ts: Date.now(), aut: true, adm: true, pid, nombre: m.nombre, nac: m.nac || '2000-01-01', sexo: m.sexo || '', tel: m.tel || '-', p: { [c]: x } };
     try { await nube.api.update(nube.api.ref(nube.rtdb), up); } catch (e) { alert('No se pudo inscribir: ' + e.message); return; }
     _miCambio[tid + '|' + nid + '|' + c] = Date.now(); _miCambio[tid + '|' + id + '|' + c] = Date.now();
     await gestSet(tid, nid, c, { e: 'C', pj: id }); await gestSet(tid, id, c, { e: 'C', pj: nid });
+    if (otraC) avisoFlotante('↪ ' + m.nombre + ': de ' + catTitulo(otraC) + ' a ' + catTitulo(c) + ' · revisa esa categoría y pulsa «Pasar confirmados»');
     setTimeout(autoPasarPendientes, 300);
 }
 async function insManual(tid) {
