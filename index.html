@@ -3034,7 +3034,7 @@ function perfilPareja(pp) {
 }
 function gestDe(tid, id, c) { let g = ((perf.gest[tid] || {})[id] || {})[c]; return g && typeof g === 'object' ? g : {}; }
 function filasCat(tid, c) {
-    let rows = listaIns(tid).filter(x => x.r.p && x.r.p[c]).map(x => { let pf = perfilDeIns(x.r); return { id: x.id, r: x.r, c, pf, g: gestDe(tid, x.id, c), nom: pf.id ? perf.meta[pf.id].nombre : x.r.nombre }; });
+    let rows = listaIns(tid).filter(x => x.r.p && x.r.p[c]).map(x => { let pf = perfilDeIns(x.r); return { id: x.id, r: x.r, c, pf, g: gestDe(tid, x.id, c), nom: (pf.id && pf.est === 'ok') ? perf.meta[pf.id].nombre : x.r.nombre }; });
     rows.forEach(f => { f.par = parejaFila(rows, f); });
     return rows;
 }
@@ -3248,7 +3248,7 @@ function htmlInscripciones(tid) {
             ${rows.map(f => {
                 let m = f.g.m != null ? f.g.m : cuota, ab = f.g.ab || 0, ep = estadoPago(m, ab), e = f.g.e || 'S', pf = f.pf;
                 if (e === 'C') { total.esp += parseFloat(m) || 0; total.cob += parseFloat(ab) || 0; }
-                let chip = pf.est === 'ok' ? `<span class="text-green-700" title="Perfil encontrado">✔ reg. ${numTxt(parseInt(perf.meta[pf.id].num) || 0)}</span>` : pf.est === 'nac' ? `<span class="text-amber-700" title="El número existe pero la fecha de nacimiento no coincide">⚠ fecha no coincide</span>` : `<span class="text-red-700">Sin perfil</span> <button class="ins-perfil underline text-blue-700" data-t="${tid}" data-id="${f.id}">crear perfil</button>`;
+                let chip = pf.est === 'ok' ? `<span class="text-green-700" title="Perfil encontrado">✔ reg. ${numTxt(parseInt(perf.meta[pf.id].num) || 0)}</span>` : pf.est === 'nac' ? `<span class="text-amber-700 font-bold" title="El número de registro existe, pero la fecha de nacimiento no coincide. O se equivocó al teclear la fecha, o el número es de otra persona.">⚠ el registro ${numTxt(parseInt(perf.meta[pf.id].num) || 0)} es de «${esc(perf.meta[pf.id].nombre)}»</span><div class="text-[11px] text-amber-700">se usa el nombre que él escribió; corrige el registro o la fecha y vuelve a revisar</div>` : `<span class="text-red-700">Sin perfil</span> <button class="ins-perfil underline text-blue-700" data-t="${tid}" data-id="${f.id}">crear perfil</button>`;
                 let par = '—';
                 if (M !== 'S') {
                     let p = f.par, libres = rows.filter(x => x.id !== f.id && !(x.par && x.par.mutua));
@@ -3335,7 +3335,7 @@ function volcarDatos(c, slot, filas) {
     let d = db.datos[c][slot] = db.datos[c][slot] || {}, tels = [], mails = [], edades = [], utrs = [], cambio = false;
     filas.forEach(f => {
         if (!f) return;
-        let m = f.pf && f.pf.id ? perf.meta[f.pf.id] : null, tel = String(f.r.tel && f.r.tel !== '-' ? f.r.tel : (m && m.tel) || '').trim();
+        let m = (f.pf && f.pf.id && f.pf.est === 'ok') ? perf.meta[f.pf.id] : null, tel = String(f.r.tel && f.r.tel !== '-' ? f.r.tel : (m && m.tel) || '').trim();
         if (tel && !tels.includes(tel)) tels.push(tel);
         let em = String((m && m.email) || '').trim(); if (em && !mails.includes(em)) mails.push(em);
         let ed = edadDe((m && m.nac) || f.r.nac); if (ed !== '') edades.push(ed);
@@ -3354,7 +3354,7 @@ function pasarConfirmados(tid, filtro, auto) {
         let riesgo = Object.keys(db.scores[c] || {}).length > 0 || Object.keys(db.horario[c] || {}).length > 0;
         let ya = new Set((db.jugadores[c] || []).map(x => claveNom(x)).filter(x => x));
         rows.filter(f => f.g.e === 'C' && (!filtro || filtro(f))).forEach(f => {
-            let nombre, ids = f.pf.id ? [f.pf.id] : [];
+            let nombre, ids = (f.pf.id && f.pf.est === 'ok') ? [f.pf.id] : [];
             let reemplazar = [];
             if (!D) nombre = f.nom;
             else {
