@@ -3333,7 +3333,7 @@ async function deshacerPareja(tid, id, c) {
     const toco = i => { _miCambio[tid + '|' + i + '|' + c] = Date.now(); };
     await gestSet(tid, id, c, { pj: '' }); toco(id);
     if (B) { await gestSet(tid, B.id, c, { pj: '' }); toco(B.id); }
-    avisoFlotante('Pareja deshecha');
+    avisoFlotante('Pareja deshecha · pulsa «Pasar confirmados a las categorías» para actualizar el cuadro');
 }
 async function asignarCompanero(tid, id, c, pid) {
     let T = db.torneos[tid], m = perf.meta[pid], f = filasCat(tid, c).find(x => x.id === id); if (!T || !m || !f) return;
@@ -3407,8 +3407,15 @@ function pasarConfirmados(tid, filtro, auto) {
             else {
                 let p = f.par;
                 if (!p || (p.row && p.row.g.e !== 'C')) {
-                    let fn = claveNom(f.nom);
-                    if ((db.jugadores[c] || []).some(x => x && !/SE BUSCA/i.test(x) && x.split('/').some(t => claveNom(t) === fn))) return;   /* ya juega en una pareja de esta categoría */
+                    let fn = claveNom(f.nom), pn = (p && p.nom) ? claveNom(p.nom) : '';
+                    /* Solo se deja como está si en el cuadro ya aparece junto a SU pareja actual.
+                       Si aparece con otra persona es un resto de una pareja deshecha: abajo se
+                       limpia ese casillero y vuelve a la lista como «SE BUSCA COMPAÑERO». */
+                    if (pn && (db.jugadores[c] || []).some(x => {
+                        if (!x || /SE BUSCA/i.test(x)) return false;
+                        let ts = String(x).split('/').map(t => claveNom(t));
+                        return ts.includes(fn) && ts.includes(pn);
+                    })) return;
                     nombre = f.nom + ' / ' + SE_BUSCA; }   /* entra a la lista mientras llega su compañero */
                 else {
                     let key = [f.id, p.rid || normN(p.nom)].sort().join('|'); if (hechos.has(key)) return; hechos.add(key);
