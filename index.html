@@ -3051,7 +3051,10 @@ function parejaFila(rows, f) {
     let mutua = false;
     if (other) {
         let op = other.r.p[f.c] || {};
-        mutua = other.g.pj === f.id || f.g.pj === other.id || (op.pr && f.r.reg && parseInt(op.pr) === parseInt(f.r.reg)) || (f.pf.id && perfilPareja(op) === f.pf.id) || normN(op.par || '') === normN(f.r.nombre);
+        /* Si alguno fue emparejado a mano, hace falta que los DOS se apunten entre sí: un enlace
+           de un solo lado ya no cuenta como pareja confirmada. */
+        if (f.g.pj || other.g.pj) mutua = (f.g.pj === other.id && other.g.pj === f.id);
+        else mutua = !!((op.pr && f.r.reg && parseInt(op.pr) === parseInt(f.r.reg)) || (f.pf.id && perfilPareja(op) === f.pf.id) || normN(op.par || '') === normN(f.r.nombre));
     }
     return { nom, rid: other ? other.id : '', row: other, mutua: !!mutua, pid: (other && other.pf.id) || pid || '' };
 }
@@ -3377,6 +3380,18 @@ function volcarDatos(c, slot, filas) {
     pon('tel', tels.join(' / ')); pon('email', mails.join(' / ')); pon('edad', edades.join(' / ')); pon('utr', utrs.join(' / '));
     return cambio;
 }
+/* Índices de los casilleros de la categoría donde aparece alguno de esos jugadores.
+   Ignora el texto «SE BUSCA COMPAÑERO», que no es una persona. */
+function slotsConJugador(c, nombres) {
+    let keys = (nombres || []).map(n => claveNom(n)).filter(k => k && !/se busca/i.test(k)), out = [];
+    if (!keys.length) return out;
+    (db.jugadores[c] || []).forEach((x, i) => {
+        if (!x) return;
+        let partes = String(x).split('/').map(t => claveNom(t)).filter(t => t && !/se busca/i.test(t));
+        if (partes.some(t => keys.includes(t))) out.push(i);
+    });
+    return out;
+}
 function pasarConfirmados(tid, filtro, auto) {
     if (tid !== db.activo || hist) { if (auto) avisoFlotante('⚠ Quedó confirmado, pero este torneo no está en operación: ponlo «en operación» (calendario) y pulsa «Pasar confirmados a las categorías» para que entre a los grupos.'); if (!auto) alert('Para pasar a los confirmados a las categorías, primero pon este torneo "en operación" (botón en el calendario).'); return 0; }
     let T = db.torneos[tid], n = 0, nDatos = 0, omit = [], nombresPasados = [];
@@ -3401,20 +3416,30 @@ function pasarConfirmados(tid, filtro, auto) {
                     reemplazar = [claveNom(f.nom + ' / ' + SE_BUSCA), claveNom(p.nom + ' / ' + SE_BUSCA)];
                 }
             }
-            if (ya.has(claveNom(nombre))) {
-                let ie = (db.jugadores[c] || []).findIndex(x => x && claveNom(x) === claveNom(nombre));
-                if (ie >= 0 && volcarDatos(c, ie, [f, D && f.par ? f.par.row : null])) { saveDB(); if (!auto) nDatos++; }
-                if (filtro) omit.push(f.nom + ': ya hay alguien con ese mismo nombre en «' + catTitulo(c) + '» (¿registro repetido? si es otra persona, cámbiale el nombre)'); return; }
-            let slotRe = -1;
-            if (reemplazar.length) {
-                let idx = []; (db.jugadores[c] || []).forEach((x, i) => { if (x && reemplazar.includes(claveNom(x))) idx.push(i); });
-                if (idx.length) { slotRe = idx[0]; idx.slice(1).forEach(i => { db.jugadores[c][i] = ''; if (db.vinc[c]) delete db.vinc[c][i]; }); }
-            }
-            if (slotRe >= 0) { db.jugadores[c][slotRe] = nombre; ya.add(claveNom(nombre)); if (ids.length) db.vinc[c][slotRe] = ids.join(','); volcarDatos(c, slotRe, [f, D && f.par ? f.par.row : null]); nombresPasados.push(nombre + ' → ' + catTitulo(c)); n++; return; }
             if (auto && riesgo) {
                 if (okRiesgo === null) okRiesgo = confirm('«' + catTitulo(c) + '» ya tiene marcadores o horarios capturados.\n\nSi entra «' + nombre + '» los grupos se repartirán de nuevo y se pueden mover partidos y resultados.\n\n¿Pasarlo ahora a la categoría?\n(Si cancelas, podrás pasarlo después con «Pasar confirmados a las categorías».)');
                 if (!okRiesgo) { omit.push(nombre + ': pendiente (la categoría ya tiene partidos)'); return; }
             }
+            /* Todos los casilleros donde ya aparezca cualquiera de los dos jugadores: se reusa el
+               primero y se vacían los demás, para que nadie quede dos veces en la misma categoría
+               (y volver a pulsar «Pasar confirmados» limpie lo que haya quedado mal de antes). */
+            let idx = slotsConJugador(c, D ? [f.nom, (f.par && f.par.nom) || ''] : [f.nom]), slotRe = -1, limpiados = 0;
+            if (idx.length) {
+                slotRe = idx[0];
+                idx.slice(1).forEach(i => { db.jugadores[c][i] = ''; if (db.vinc[c]) delete db.vinc[c][i]; limpiados++; });
+            }
+            if (slotRe >= 0) {
+                let igual = claveNom(db.jugadores[c][slotRe]) === claveNom(nombre);   /* ya estaba bien escrito */
+                db.jugadores[c][slotRe] = nombre; ya.add(claveNom(nombre));
+                if (ids.length) db.vinc[c][slotRe] = ids.join(',');
+                if (volcarDatos(c, slotRe, [f, D && f.par ? f.par.row : null]) && !auto) nDatos++;
+                if (!igual || limpiados) { nombresPasados.push(nombre + ' → ' + catTitulo(c)); n++; }
+                return;
+            }
+            if (ya.has(claveNom(nombre))) {
+                let ie = (db.jugadores[c] || []).findIndex(x => x && claveNom(x) === claveNom(nombre));
+                if (ie >= 0 && volcarDatos(c, ie, [f, D && f.par ? f.par.row : null])) { saveDB(); if (!auto) nDatos++; }
+                if (filtro) omit.push(f.nom + ': ya hay alguien con ese mismo nombre en «' + catTitulo(c) + '» (¿registro repetido? si es otra persona, cámbiale el nombre)'); return; }
             let slot = db.jugadores[c].findIndex(x => !x);
             if (slot < 0) { omit.push(nombre + ': no hay lugar en la categoría'); return; }
             db.jugadores[c][slot] = nombre; ya.add(claveNom(nombre)); nombresPasados.push(nombre + ' → ' + catTitulo(c));
