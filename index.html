@@ -3580,7 +3580,12 @@ document.addEventListener('click', async e => {
         let r = (perf.ins[tid] || {})[id]; if (!r || !confirm(`¿Quitar esta categoría de la inscripción de "${r.nombre}"? No se puede deshacer.`)) return;
         let up = { ['gest/' + tid + '/' + id + '/' + c]: null };
         if (Object.keys(r.p || {}).length <= 1) up['inscripciones/' + tid + '/' + id] = null; else up['inscripciones/' + tid + '/' + id + '/p/' + c] = null;
-        try { await nube.api.update(nube.api.ref(nube.rtdb), up); } catch (x) { alert('No se pudo borrar: ' + x.message); } return;
+        /* Si tenía pareja en esa categoría, el otro se queda suelto de verdad. */
+        let yo = filasCat(tid, id && c ? c : c).find(z => z.id === id), ex = (yo && yo.par && yo.par.row) || null;
+        if (ex) { Object.assign(up, updSoltar(tid, c, [ex.id])); _miCambio[tid + '|' + ex.id + '|' + c] = Date.now(); }
+        try { await nube.api.update(nube.api.ref(nube.rtdb), up); } catch (x) { alert('No se pudo borrar: ' + x.message); return; }
+        avisoFlotante('Quitado de ' + catTitulo(c) + ' · pulsa «Pasar confirmados a las categorías» para que salga del cuadro y de los horarios');
+        return;
     }
     if (t.classList.contains('ins-wa') || t.classList.contains('ins-wapar')) {
         let f = filasCat(tid, c).find(x => x.id === id); if (!f) return;
