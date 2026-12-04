@@ -74,6 +74,9 @@
         #nav_app button { background: none; border: 0; padding: 4px 0; font-size: .7rem; color: #4b5563; line-height: 1.2; }
         #nav_app button span { display: block; font-size: 1.35rem; }
         #nav_app button.on { color: #166534; font-weight: bold; }
+        body.vista-app #nav_app.nav6 { grid-template-columns: repeat(6, 1fr); }
+        #na_admin { color: #166534 !important; font-weight: bold; }
+        #na_admin i { font-style: normal; display: inline-block; min-width: 17px; padding: 0 4px; margin-left: 2px; border-radius: 9px; background: #dc2626; color: #fff; font-size: .62rem; line-height: 1.5; }
         .mi-partido { background: #fff; border-radius: 12px; padding: 12px; border: 1px solid #e5e7eb; margin-bottom: 8px; }
         .mi-partido.prox { border: 2px solid #16a34a; }
         .sheet-btn { display: block; width: 100%; text-align: left; padding: 12px 8px; border-bottom: 1px solid #e5e7eb; font-size: 1rem; background: none; }
@@ -104,7 +107,7 @@
     <!-- Barra de estado de la nube (solo aparece si Firebase está configurado) -->
     <div id="barra_nube" class="flex-wrap items-center justify-center gap-3 text-sm mb-4 bg-white border border-gray-200 rounded p-2 shadow-sm" style="display:none">
         <span id="nube_estado" class="text-gray-700"></span>
-        <button id="btn_login" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded font-bold" style="display:none">🔑 Entrar (capturistas)</button>
+        <button id="btn_login" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded font-bold" style="display:none">🔑 Entrar (administrador o capturista)</button>
         <button id="btn_logout" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1 rounded font-bold" style="display:none">Salir</button>
     </div>
 
@@ -174,6 +177,7 @@
     <button id="na_cuadros" onclick="menuApp('cuadros')"><span>🏆</span>Cuadros</button>
     <button id="na_Programacion" onclick="openTab('Programacion')"><span>📅</span>Horarios</button>
     <button onclick="mostrarQR(ctxSitio())"><span>📱</span>QR</button>
+    <button id="na_admin" onclick="navAdminTap()" style="display:none"></button>
     <button onclick="menuApp('mas')"><span>☰</span>Más</button>
 </nav>
 <div id="sheet_app" style="display:none;position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45)" onclick="if(event.target===this)cerrarSheet()">
@@ -664,6 +668,7 @@ function pintarBarra() {
     est.textContent = txt;
     bi.style.display = nube.user ? 'none' : '';
     bo.style.display = nube.user ? '' : 'none';
+    pintarNavApp();
 }
 
 function aplicarModo() {
@@ -4890,7 +4895,40 @@ function setVista(v) {
     else if (v !== 'app' && tabActiva() === 'Inicio') openTab(puedeEditar() ? 'Torneos' : (catsActivas().find(c => getActivos(db, c).length) || 'Torneos'));
     pintarCabecera();
 }
+/* Cuántas solicitudes del torneo vigente están «Por revisar» (para el globo rojo del celular) */
+function pendientesIns() {
+    try {
+        let tid = db.activo, T = db.torneos[tid];
+        if (!tid || !T || !perf.ins || !perf.ins[tid]) return 0;
+        let n = 0;
+        listaIns(tid).forEach(x => Object.keys(x.r.p || {}).forEach(c => {
+            if (T.cats && T.cats[c] && (gestDe(tid, x.id, c).e || 'S') === 'S') n++;
+        }));
+        return n;
+    } catch (e) { return 0; }
+}
+function navAdminTap() { if (puedeEditar()) openTab('Inscripciones'); else abrirLogin(); }
+/* El sexto botón de la barra inferior: «Entrar» para quien no ha entrado y
+   «Inscr.» (con el número de solicitudes por revisar) para los administradores. */
+function pintarNavApp() {
+    let b = document.getElementById('na_admin'), nav = document.getElementById('nav_app');
+    if (!b || !nav) return;
+    let ver = true;
+    if (!nube.activa) ver = false;
+    else if (puedeEditar()) {
+        let n = pendientesIns();
+        b.innerHTML = '<span>📝</span>Inscr.' + (n ? '<i>' + n + '</i>' : '');
+        b.title = 'Inscripciones: autorizar, emparejar y cobrar';
+    } else if (nube.user) ver = false;
+    else {
+        b.innerHTML = '<span>🔑</span>Entrar';
+        b.title = 'Entrar como administrador o capturista';
+    }
+    b.style.display = ver ? '' : 'none';
+    nav.classList.toggle('nav6', ver);
+}
 function marcarNavApp() {
+    pintarNavApp();
     let a = tabActiva();
     ['Inicio', 'Programacion'].forEach(t => { let b = document.getElementById('na_' + t); if (b) b.classList.toggle('on', a === t); });
     let c = document.getElementById('na_cuadros'); if (c) c.classList.toggle('on', categorias.includes(a));
@@ -4903,13 +4941,20 @@ function menuApp(k) {
         let cs = catsActivas().filter(c => getActivos(db, c).length);
         it = cs.length ? cs.map(c => [`🏆 ${esc(catTitulo(c))} <span class="text-xs text-gray-500">(${getActivos(db, c).length})</span>`, `irTab('${c}')`]) : [['Aún no hay jugadores inscritos', 'cerrarSheet()']];
     } else {
-        it = [['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"]];
-        if (puedeEditar()) it.push(['✏️ Datos del torneo y categorías', 'cerrarSheet();abrirDatosTorneo()']);
-        if (puedeEditar()) it.push(['📝 Inscripciones', "irTab('Inscripciones')"], ['🪪 Perfiles', "irTab('Perfiles')"], ['👥 Jugadores', "irTab('Jugadores')"], ['🔮 Simulador', "irTab('Simulador')"]);
-        if (nube.activa && puedeEditar()) it.push(['🔐 Capturistas', "irTab('Capturistas')"]);
+        it = [];
+        if (puedeEditar()) {
+            let np = pendientesIns();
+            it.push(['<b>📝 Inscripciones</b>' + (np ? ' <span class="text-xs" style="color:#dc2626">— ' + np + ' por revisar</span>' : '') + '<br><span class="text-xs text-gray-500">Autorizar, emparejar, cobrar</span>', "irTab('Inscripciones')"],
+                ['🪪 Perfiles de jugadores', "irTab('Perfiles')"], ['👥 Jugadores y resultados', "irTab('Jugadores')"],
+                ['✏️ Datos del torneo y categorías', 'cerrarSheet();abrirDatosTorneo()'], ['🔮 Simulador', "irTab('Simulador')"]);
+            if (nube.activa) it.push(['🔐 Capturistas', "irTab('Capturistas')"]);
+        } else if (nube.activa && !nube.user) {
+            it.push(['<b>🔑 Entrar como administrador o capturista</b><br><span class="text-xs text-gray-500">Para autorizar inscripciones, emparejar y capturar</span>', 'cerrarSheet();abrirLogin()']);
+        }
+        it.push(['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
         if (window.pwaPuedeInstalar && pwaPuedeInstalar()) it.unshift(['📲 Instalar la app en este dispositivo', 'cerrarSheet();pwaInstalar()']);
-        it.push(['🧾 Resumen PDF', 'cerrarSheet();resumenPDF()'], ['🖥 Cambiar a vista clásica', "cerrarSheet();setVista('clasica')"]);
-        if (nube.activa && !nube.user) it.push(['🔑 Entrar (capturistas)', "cerrarSheet();abrirLogin()"]);
+        it.push(['🧾 Resumen PDF', 'cerrarSheet();resumenPDF()'], ['🖥 Cambiar a vista clásica (todo en pantalla)', "cerrarSheet();setVista('clasica')"]);
+        if (nube.activa && nube.user) it.push(['🚪 Salir de la cuenta <span class="text-xs text-gray-500">(' + esc(nube.user.email || '') + ')</span>', 'cerrarSheet();document.getElementById("btn_logout").click()']);
     }
     document.getElementById('sheet_app_body').innerHTML = `<div class="font-bold text-green-800 mb-1">${k === 'cuadros' ? 'Elige una categoría' : 'Más opciones'}</div>` + it.map(x => `<button class="sheet-btn" onclick="${x[1]}">${x[0]}</button>`).join('');
     document.getElementById('sheet_app').style.display = 'block';
