@@ -3279,6 +3279,7 @@ function htmlInscripciones(tid) {
         ${htmlResumenIns(tid, todas, cats, T)}
         <div class="flex flex-wrap gap-3 items-center p-2 rounded bg-blue-50 text-sm mb-2"><span>Confirmados: cuota <b>${pesos(total.esp)}</b> · cobrado <b class="text-green-700">${pesos(total.cob)}</b> · por cobrar <b class="text-red-700">${pesos(Math.max(0, total.esp - total.cob))}</b></span>
             <button class="tor-btn ml-auto px-3 py-1 rounded text-xs font-bold bg-green-600 text-white" data-acc="pasar" data-id="${tid}" title="Pone a los confirmados en las categorías del torneo en operación">Pasar confirmados a las categorías</button>
+            <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-amber-500 text-white" data-acc="limpiarcuadros" data-id="${tid}" title="Quita del cuadro a quien ya no está inscrito en esa categoría (cambios de categoría, solicitudes borradas, nombres de prueba)">🧹 Limpiar cuadros</button>
             <label class="text-xs text-gray-700 w-full" title="Al marcar «Confirmada», el jugador entra solo a su categoría, a los grupos y a la programación"><input type="checkbox" ${autoPasarOn() ? 'checked' : ''} onchange="try{localStorage.setItem('tm_autopasar',this.checked?'1':'0')}catch(e){}"> Pasar a la categoría automáticamente al marcar «Confirmada» (solo con el torneo en operación)</label></div>
         <div class="flex flex-wrap gap-2 items-end text-xs p-2 border rounded mb-2"><div class="font-bold w-full text-gray-700">＋ Inscribir a un jugador yo mismo (sin QR)</div>
             <input id="im_perfil" list="im_dl" class="field text-sm" style="max-width:260px" placeholder="Nombre del jugador con perfil"><datalist id="im_dl">${nombresDL}</datalist>
@@ -3441,6 +3442,37 @@ function slotsConJugador(c, nombres) {
         if (partes.some(t => keys.includes(t))) out.push(i);
     });
     return out;
+}
+/* Quita del cuadro de las categorías a quien ya no corresponde a ninguna inscripción del
+   torneo (por ejemplo alguien que se cambió de categoría o cuya solicitud se borró).
+   «Pasar confirmados» solo agrega y actualiza; esto es lo que falta para quitar. */
+function limpiarCuadros(tid) {
+    let T = db.torneos[tid];
+    if (!T) return;
+    if (tid !== db.activo || hist) { alert('Para limpiar los cuadros, este torneo tiene que estar «en operación» (calendario).'); return; }
+    let quitar = [];
+    categorias.forEach(c => {
+        if (!(T.cats && T.cats[c] && T.cats[c].on)) return;
+        let vivos = new Set();
+        filasCat(tid, c).filter(f => (f.g.e || 'S') !== 'R').forEach(f => {   /* todos menos los rechazados */
+            vivos.add(claveNom(f.nom));
+            if (f.par && f.par.nom) vivos.add(claveNom(f.par.nom));
+        });
+        (db.jugadores[c] || []).forEach((x, i) => {
+            if (!x) return;
+            let partes = String(x).split('/').map(t => claveNom(t)).filter(t => t && !/se busca/i.test(t));
+            if (!partes.length || partes.some(t => vivos.has(t))) return;
+            quitar.push({ c, i, txt: x });
+        });
+    });
+    if (!quitar.length) { alert('Los cuadros están al día: no hay nadie que sobre.'); return; }
+    let lista = quitar.map(q => '· ' + catTitulo(q.c) + ':  ' + q.txt).join('\n');
+    if (!confirm('Estos renglones del cuadro ya no corresponden a ninguna inscripción del torneo:\n\n' + lista
+        + '\n\n¿Quitarlos?\n\nOJO: si escribiste algún nombre directo en «Registro de Jugadores», sin inscripción, también se quita.'
+        + '\nSi la categoría ya tiene partidos jugados, el cuadro se reacomoda.')) return;
+    quitar.forEach(q => { db.jugadores[q.c][q.i] = ''; if (db.vinc[q.c]) delete db.vinc[q.c][q.i]; });
+    saveDB(); pintarTabs(); renderTorneos();
+    avisoFlotante('🧹 ' + quitar.length + ' renglón(es) quitados del cuadro');
 }
 function pasarConfirmados(tid, filtro, auto) {
     if (tid !== db.activo || hist) { if (auto) avisoFlotante('⚠ Quedó confirmado, pero este torneo no está en operación: ponlo «en operación» (calendario) y pulsa «Pasar confirmados a las categorías» para que entre a los grupos.'); if (!auto) alert('Para pasar a los confirmados a las categorías, primero pon este torneo "en operación" (botón en el calendario).'); return 0; }
@@ -4655,6 +4687,7 @@ document.addEventListener('click', e => {
         else if (acc === 'cerrarins') { torIns = ''; renderTorneos(); }
         else if (acc === 'qrins') { qrCtx = null; mostrarQR(ctxTorneo(db.torneos[id], id)); }
         else if (acc === 'pasar') pasarConfirmados(id);
+        else if (acc === 'limpiarcuadros') limpiarCuadros(id);
         else if (acc === 'abririns') { let T = db.torneos[id]; T.estado = T.estado === 'Inscripciones abiertas' ? 'Confirmado' : 'Inscripciones abiertas'; saveDB(); renderTorneos(); }
         else if (acc === 'imanual') insManual(id);
         else if (acc === 'activar') activarTorneo(id);
