@@ -352,7 +352,12 @@ function faseDeKey(k) { return isGroupKey(k) ? 'g' : ({ O: 'o', Q: 'q', S: 's', 
 function fmtTxt(F, fase) { return `${FMT_MODOS[F[fase]]}${F['v' + fase] ? ', con ventaja' : ', sin ventaja'}`; }
 function hasPhaseScores(cat, fase) { return Object.keys(db.scores[cat]).some(k => db.scores[cat][k] && faseDeKey(k) === fase); }
 function clearPhaseScores(cat, fase) { Object.keys(db.scores[cat]).forEach(k => { if (faseDeKey(k) === fase) delete db.scores[cat][k]; }); }
-function esBaja(cat, slot) { let b = (db.bajas && db.bajas[cat]) || {}; return b[slot] === 'sup' || b[slot] === 'wo' ? b[slot] : ''; }
+function esBaja(cat, slot) {
+    let b = (db.bajas && db.bajas[cat]) || {};
+    if (b[slot] === 'cong') return 'sup';   /* congelado: sube de categoría, aquí no juega */
+    return b[slot] === 'sup' || b[slot] === 'wo' ? b[slot] : '';
+}
+function esCongelado(cat, slot) { return !!((db.bajas && db.bajas[cat] || {})[slot] === 'cong'); }
 
 /* Tamaños de grupo equilibrados. N par: los grandes primero. N impar: los de tamaño par primero. */
 function getGroupSizes(N, G) {
@@ -512,7 +517,7 @@ function fromRemote(pub, priv) {
             if (g.length && o.length) d.sembrado[c] = { orden: o, grupos: g, sd: parseInt(sbn.sd) || 0, crit: String(sbn.crit || '').slice(0, 40), ts: sbn.ts || 0 };
         }
         let bj = obj(obj(pub.bajas)[c]);
-        Object.keys(bj).forEach(k => { if (bj[k] === 'sup' || bj[k] === 'wo') d.bajas[c][k] = bj[k]; });
+        Object.keys(bj).forEach(k => { if (bj[k] === 'sup' || bj[k] === 'wo' || bj[k] === 'cong') d.bajas[c][k] = bj[k]; });
         let sb = obj(pub.siembra)[c];
         if (sb && typeof sb === 'object') { let arr = Object.keys(sb).sort((a, b) => a - b).map(k => parseInt(sb[k])); if (arr.length && arr.every(x => !isNaN(x))) d.siembra[c] = arr; }
         let vc = obj(obj(pub.vinc)[c]);
@@ -3034,13 +3039,14 @@ function perfilPareja(pp) {
 }
 function gestDe(tid, id, c) { let g = ((perf.gest[tid] || {})[id] || {})[c]; return g && typeof g === 'object' ? g : {}; }
 function filasCat(tid, c) {
-    let rows = listaIns(tid).filter(x => x.r.p && x.r.p[c]).map(x => { let pf = perfilDeIns(x.r); return { id: x.id, r: x.r, c, pf, g: gestDe(tid, x.id, c), nom: (pf.id && pf.est === 'ok') ? perf.meta[pf.id].nombre : x.r.nombre }; });
+    let rows = listaIns(tid).filter(x => x.r.p && x.r.p[c]).map(x => { let pf = perfilDeIns(x.r); return { id: x.id, r: x.r, c, pf, g: gestDe(tid, x.id, c), cong: (x.r.p[c] || {}).cong || '', nom: (pf.id && pf.est === 'ok') ? perf.meta[pf.id].nombre : x.r.nombre }; });
     rows.forEach(f => { f.par = parejaFila(rows, f); });
     return rows;
 }
 function parejaFila(rows, f) {
     let pp = f.r.p[f.c] || {};
     if (pp.m === 'S') return null;
+    if (pp.cong) return null;   /* congelado: juega en otra categoría, aquí no puede emparejarse */
     let other = f.g.pj ? rows.find(x => x.id === f.g.pj) : null, pid = '';
     if (!other && !pp.sp && (pp.par || pp.pr)) {
         pid = perfilPareja(pp);
@@ -3254,8 +3260,9 @@ function htmlInscripciones(tid) {
                 let chip = pf.est === 'ok' ? `<span class="text-green-700" title="Perfil encontrado">✔ reg. ${numTxt(parseInt(perf.meta[pf.id].num) || 0)}</span>` : pf.est === 'nac' ? `<span class="text-amber-700 font-bold" title="El número de registro existe, pero la fecha de nacimiento no coincide. O se equivocó al teclear la fecha, o el número es de otra persona.">⚠ el registro ${numTxt(parseInt(perf.meta[pf.id].num) || 0)} es de «${esc(perf.meta[pf.id].nombre)}»</span><div class="text-[11px] text-amber-700">se usa el nombre que él escribió; corrige el registro o la fecha y vuelve a revisar</div>` : `<span class="text-red-700">Sin perfil</span> <button class="ins-perfil underline text-blue-700" data-t="${tid}" data-id="${f.id}">crear perfil</button>`;
                 let par = '—';
                 if (M !== 'S') {
-                    let p = f.par, libres = rows.filter(x => x.id !== f.id && !x.g.pj && !(x.par && x.par.mutua));
-                    par = p ? `${esc(p.nom)} ${p.mutua ? '<span class="text-green-700" title="Ambos se nombraron">✔ confirmada</span>' : (!p.row ? '<span class="text-red-700" title="Escribió ese nombre en su solicitud, pero esa persona no está inscrita en esta categoría">⚠ no está inscrito aquí</span>' : '<span class="text-amber-700">⏳ sin confirmar</span>')}<button class="ins-despj underline text-red-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Deshacer esta pareja: los dos vuelven a la lista de quienes buscan compañero">deshacer</button>` : '<span class="text-red-700">sin pareja</span>';
+                    let p = f.par, libres = rows.filter(x => x.id !== f.id && !x.cong && !x.g.pj && !(x.par && x.par.mutua));
+                    if (f.cong) par = `<span class="text-blue-700 font-bold" title="Juega este torneo como pareja en una categoría mayor; aquí queda apartado y sin partidos">❄ Congelado · juega en ${esc(catTitulo(f.cong))}</span>`;
+                    else par = p ? `${esc(p.nom)} ${p.mutua ? '<span class="text-green-700" title="Ambos se nombraron">✔ confirmada</span>' : (!p.row ? '<span class="text-red-700" title="Escribió ese nombre en su solicitud, pero esa persona no está inscrita en esta categoría">⚠ no está inscrito aquí</span>' : '<span class="text-amber-700">⏳ sin confirmar</span>')}<button class="ins-despj underline text-red-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Deshacer esta pareja: los dos vuelven a la lista de quienes buscan compañero">deshacer</button>` : '<span class="text-red-700">sin pareja</span>';
                     if (!p || !p.mutua) par += `<div><select class="ins-pj border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">Emparejar con…</option>${libres.map(x => `<option value="${x.id}">${esc(x.nom)}</option>`).join('')}</select>${libres.length ? ` <span class="text-[11px] text-gray-500">${libres.length} libre${libres.length > 1 ? 's' : ''}</span>` : ' <span class="text-[11px] text-gray-500">nadie libre todavía</span>'}${p && p.pid && perf.meta[p.pid] && (perf.meta[p.pid].tel) ? ` <button class="ins-wapar underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">avisar a su pareja</button>` : ''}</div>`;
                 }
                 if (M !== 'S' && (!f.par || !f.par.mutua)) par += htmlAsignar(tid, c, f, rows, k);
@@ -3380,13 +3387,16 @@ async function asignarCompanero(tid, id, c, pid) {
     if (otraC) aviso += '\n\n⚠ «' + m.nombre + '» ya está en «' + catTitulo(otraC) + '»'
         + (exPar ? ' haciendo pareja con «' + exPar.nom + '»' : '')
         + '.\nCada jugador juega una sola categoría de ' + (PRU[M] || 'esa prueba')
-        + ', así que se le quita la anterior'
-        + (exPar ? ' y «' + exPar.nom + '» vuelve a buscar compañero' : '') + '.';
+        + ', así que en «' + catTitulo(otraC) + '» queda CONGELADO: su nombre sigue ahí, pero sin pareja, sin partidos y sin horarios'
+        + (exPar ? ', y «' + exPar.nom + '» vuelve a buscar compañero' : '') + '.';
     if (!confirm(aviso)) return;
     let nid = existente ? existente.id : 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), x = { m: M, par: f.nom }, up = {};
     if (otraC) {
-        up['inscripciones/' + tid + '/' + existente.id + '/p/' + otraC] = null;
-        up['gest/' + tid + '/' + existente.id + '/' + otraC] = null;
+        /* No se le borra su categoría: queda CONGELADO en ella (aparece, pero sin pareja,
+           sin partidos y sin horarios), porque este torneo lo juega en la de arriba. */
+        let b = 'inscripciones/' + tid + '/' + existente.id + '/p/' + otraC + '/';
+        up[b + 'cong'] = c; up[b + 'par'] = null; up[b + 'pr'] = null; up[b + 'pn'] = null; up[b + 'sp'] = null;
+        up['gest/' + tid + '/' + existente.id + '/' + otraC + '/pj'] = null;
         if (exPar) { Object.assign(up, updSoltar(tid, otraC, [exPar.id])); _miCambio[tid + '|' + exPar.id + '|' + otraC] = Date.now(); }
         _miCambio[tid + '|' + existente.id + '|' + otraC] = Date.now();
     }
@@ -3395,7 +3405,7 @@ async function asignarCompanero(tid, id, c, pid) {
     try { await nube.api.update(nube.api.ref(nube.rtdb), up); } catch (e) { alert('No se pudo inscribir: ' + e.message); return; }
     _miCambio[tid + '|' + nid + '|' + c] = Date.now(); _miCambio[tid + '|' + id + '|' + c] = Date.now();
     await gestSet(tid, nid, c, { e: 'C', pj: id }); await gestSet(tid, id, c, { e: 'C', pj: nid });
-    if (otraC) avisoFlotante('↪ ' + m.nombre + ': de ' + catTitulo(otraC) + ' a ' + catTitulo(c) + ' · revisa esa categoría y pulsa «Pasar confirmados»');
+    if (otraC) avisoFlotante('❄ ' + m.nombre + ': congelado en ' + catTitulo(otraC) + ', juega en ' + catTitulo(c) + ' · pulsa «Pasar confirmados a las categorías»');
     setTimeout(autoPasarPendientes, 300);
 }
 async function insManual(tid) {
@@ -3433,6 +3443,13 @@ function volcarDatos(c, slot, filas) {
 }
 /* Índices de los casilleros de la categoría donde aparece alguno de esos jugadores.
    Ignora el texto «SE BUSCA COMPAÑERO», que no es una persona. */
+/* Marca (o quita) el estado «congelado» del casillero: así no entra en la tabla ni se le
+   programan partidos en esa categoría, pero su nombre sigue apareciendo. */
+function marcarCong(c, slot, on) {
+    db.bajas[c] = db.bajas[c] || {};
+    if (on) db.bajas[c][slot] = 'cong';
+    else if (db.bajas[c][slot] === 'cong') delete db.bajas[c][slot];
+}
 function slotsConJugador(c, nombres) {
     let keys = (nombres || []).map(n => claveNom(n)).filter(k => k && !/se busca/i.test(k)), out = [];
     if (!keys.length) return out;
@@ -3491,7 +3508,8 @@ function pasarConfirmados(tid, filtro, auto) {
                 /* Hace falta que el compañero esté inscrito en ESTA categoría y confirmado.
                    Un nombre escrito en la solicitud, de alguien que no se inscribió o que ya se
                    fue a otra categoría, no basta: si no, se arman parejas fantasma. */
-                if (!p || !p.row || p.row.g.e !== 'C') {
+                if (f.cong) { nombre = f.nom; }           /* congelado: entra solo, sin pareja y sin partidos */
+                else if (!p || !p.row || p.row.g.e !== 'C') {
                     /* pn solo cuenta si ese compañero de verdad está inscrito en la categoría:
                        un nombre suelto no debe conservar la pareja escrita en el cuadro. */
                     let fn = claveNom(f.nom), pn = (p && p.row && p.nom) ? claveNom(p.nom) : '';
@@ -3524,7 +3542,7 @@ function pasarConfirmados(tid, filtro, auto) {
             }
             if (slotRe >= 0) {
                 let igual = claveNom(db.jugadores[c][slotRe]) === claveNom(nombre);   /* ya estaba bien escrito */
-                db.jugadores[c][slotRe] = nombre; ya.add(claveNom(nombre));
+                db.jugadores[c][slotRe] = nombre; ya.add(claveNom(nombre)); marcarCong(c, slotRe, !!f.cong);
                 if (ids.length) db.vinc[c][slotRe] = ids.join(',');
                 if (volcarDatos(c, slotRe, [f, D && f.par ? f.par.row : null]) && !auto) nDatos++;
                 if (!igual || limpiados) { nombresPasados.push(nombre + ' → ' + catTitulo(c)); n++; }
@@ -3536,7 +3554,8 @@ function pasarConfirmados(tid, filtro, auto) {
                 if (filtro) omit.push(f.nom + ': ya hay alguien con ese mismo nombre en «' + catTitulo(c) + '» (¿registro repetido? si es otra persona, cámbiale el nombre)'); return; }
             let slot = db.jugadores[c].findIndex(x => !x);
             if (slot < 0) { omit.push(nombre + ': no hay lugar en la categoría'); return; }
-            db.jugadores[c][slot] = nombre; ya.add(claveNom(nombre)); nombresPasados.push(nombre + ' → ' + catTitulo(c));
+            db.jugadores[c][slot] = nombre; ya.add(claveNom(nombre)); marcarCong(c, slot, !!f.cong);
+            nombresPasados.push(nombre + (f.cong ? ' (congelado) → ' : ' → ') + catTitulo(c));
             if (ids.length) { db.vinc[c][slot] = ids.join(','); }
             volcarDatos(c, slot, [f, D && f.par ? f.par.row : null]);
             n++;
@@ -4434,7 +4453,9 @@ function updateStandings(cat) {
         if (!tbody) return;
         tbody.innerHTML = t.stats.map((j, i) => {
             let clasifica = !j.baja && t.played > 0 && (numGroups === 1 ? i === 0 : (sembrados ? sembrados.has(j.slot) : i < 2));
-            let estado = `<td class="p-1 solo-admin"><select class="baja-select text-[10px] border border-gray-300 rounded bg-gray-50" data-cat="${cat}" data-slot="${j.slot}" title="Baja: el jugador no se presentó o se retiró">
+            let estado = esCongelado(cat, j.slot)
+                ? `<td class="p-1 solo-admin"><span class="text-[10px] font-bold text-blue-700" title="Juega este torneo como pareja en una categoría mayor; aquí no se le programan partidos">❄ Congelado este torneo</span></td>`
+                : `<td class="p-1 solo-admin"><select class="baja-select text-[10px] border border-gray-300 rounded bg-gray-50" data-cat="${cat}" data-slot="${j.slot}" title="Baja: el jugador no se presentó o se retiró">
                 <option value="">Activo</option><option value="sup" ${j.baja === 'sup' ? 'selected' : ''}>Baja: suprimir de la tabla</option><option value="wo" ${j.baja === 'wo' ? 'selected' : ''}>Baja: default a rivales</option></select></td>`;
             if (j.baja) return `<tr class="bg-gray-100 text-gray-400 border-b"><td class="p-1">—</td><td class="p-1 text-left leading-tight whitespace-normal break-words line-through" style="min-width:110px;max-width:260px" title="${esc(j.nombre)}">${esc(j.nombre)} <span class="no-underline text-[10px] font-bold text-red-600" style="text-decoration:none;display:inline-block">BAJA${j.baja === 'sup' ? ' (suprimido)' : ''}</span></td>
                 <td class="p-1" colspan="${info.setsG ? 8 : 5}">${j.baja === 'sup' ? 'sus partidos no cuentan' : 'default a sus rivales'}</td>${estado}</tr>`;
