@@ -2862,7 +2862,7 @@ function abrirRecibo(r, tel) {
     document.body.appendChild(m);
     m.querySelector('#rc_close').onclick = () => m.remove();
     m.querySelector('#rc_print').onclick = () => imprimirRecibo(r);
-    m.querySelector('#rc_wa').onclick = () => { let n = telWhats(tel || ''); abrirEnlace((n ? 'https://wa.me/' + n : 'https://wa.me/') + '?text=' + encodeURIComponent(reciboTexto(r)), true); };
+    m.querySelector('#rc_wa').onclick = () => { let n = telWhats(tel || ''); abrirEnlace((n ? 'https://wa.me/' + n : 'https://wa.me/') + '?text=' + encodeURIComponent(reciboTexto(r)), true, 'whatsapp'); };
 }
 /* recibo de pago de un jugador (todas sus categorías) en un torneo */
 function reciboDePago(tid, id) {
@@ -3187,7 +3187,7 @@ function abrirReporteIns(tid, f0) {
     m.querySelector('#rp_f').onchange = pint;
     m.querySelector('#rp_close').onclick = () => m.remove();
     m.querySelector('#rp_print').onclick = () => imprimirReporte(R);
-    m.querySelector('#rp_wa').onclick = () => abrirEnlace('https://wa.me/?text=' + encodeURIComponent(reporteTexto(R)), true);
+    m.querySelector('#rp_wa').onclick = () => abrirEnlace('https://wa.me/?text=' + encodeURIComponent(reporteTexto(R)), true, 'whatsapp');
     m.querySelector('#rp_csv').onclick = () => { let b = new Blob([reporteCSV(R)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'inscripciones_' + (R.T.nombre || 'torneo').replace(/[^\w]+/g, '_') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); };
 }
 (function () {
@@ -3644,7 +3644,7 @@ document.addEventListener('click', async e => {
         if (esPar) { let p = f.par; tel = p && p.pid && perf.meta[p.pid] ? perf.meta[p.pid].tel : ''; texto = `Hola ${String(p.nom).split(' ')[0]}, ${f.nom} te propuso como pareja de dobles en ${db.torneos[tid].nombre}. Para confirmar, entra a ${urlIns(tid)} e inscríbete nombrándolo como tu pareja.`; }
         else { tel = f.r.tel; texto = textoInsWA(tid, f); }
         let n = telWhats(tel); if (!n) { alert('No hay un número de WhatsApp válido (10 dígitos).'); return; }
-        abrirEnlace(`https://wa.me/${n}?text=${encodeURIComponent(texto)}`, true); return;
+        abrirEnlace(`https://wa.me/${n}?text=${encodeURIComponent(texto)}`, true, 'whatsapp'); return;
     }
     if (t.classList.contains('ins-pasar')) { pasarConfirmados(tid, x => x.id === id && x.c === c, false); return; }
     if (t.classList.contains('ins-ok')) {
@@ -3667,7 +3667,7 @@ document.addEventListener('click', e => {
     if (c && c.classList.contains('in-cerrar')) { cerrarInsc(); return; }
     if (c && c.classList.contains('in-print') && ins.rec) { imprimirRecibo(ins.rec); return; }
     if (c && c.classList.contains('in-consulta')) { consultarFolio(); return; }
-    if (c && c.classList.contains('in-wa-org') && ins.rec) { let n = telWhats((ins.T || {}).tel || ''); if (n) abrirEnlace('https://wa.me/' + n + '?text=' + encodeURIComponent('Hola, hice mi solicitud de inscripción:\n' + reciboTexto(ins.rec)), true); return; }
+    if (c && c.classList.contains('in-wa-org') && ins.rec) { let n = telWhats((ins.T || {}).tel || ''); if (n) abrirEnlace('https://wa.me/' + n + '?text=' + encodeURIComponent('Hola, hice mi solicitud de inscripción:\n' + reciboTexto(ins.rec)), true, 'whatsapp'); return; }
     if (c && c.classList.contains('in-sel')) { let x = ins.lista.find(y => y.id === c.dataset.t); if (x) { ins.T = x; ins.tid = x.id; ins.cerrado = false; ins.sel = { S: '', D: '', M: '' }; ins.par = {}; pintarInsc(); window.scrollTo(0, 0); } return; }
     if (t.id === 'in_enviar') enviarInsc();
 });
@@ -4202,7 +4202,14 @@ function cerrarEnvio() {
 function asuntoEnvio() {
     return `Resultados ${db.ajustes.torneo.trim() || 'Torneo de tenis'} - ${catTitulo(envio.cat)} Grupo ${gNombre(envio.cat, envio.gi)}`;
 }
-function abrirEnlace(url, nuevaVentana) {
+function abrirEnlace(url, nuevaVentana, nombreVentana) {
+    /* Con nombreVentana se reusa siempre la MISMA pestaña (por ejemplo la de WhatsApp),
+       en vez de abrir una nueva cada vez y llenar la computadora de ventanas. */
+    if (nuevaVentana && nombreVentana) {
+        let w = null;
+        try { w = window.open(url, nombreVentana); } catch (e) { w = null; }
+        if (w) { try { w.focus(); } catch (e) {} return; }
+    }
     let a = document.createElement('a');
     a.href = url; if (nuevaVentana) { a.target = '_blank'; a.rel = 'noopener'; }
     document.body.appendChild(a); a.click(); a.remove();
@@ -4211,7 +4218,7 @@ function enviarA(slot, medio) {
     let cat = envio.cat, d = getDato(cat, slot);
     let nombre = String(db.jugadores[cat][slot] || '').trim();
     let texto = `Hola ${nombre}:\n\n` + document.getElementById('envio_txt').value;
-    if (medio === 'wa') abrirEnlace(`https://wa.me/${telWhats(d.tel)}?text=${encodeURIComponent(texto)}`, true);
+    if (medio === 'wa') abrirEnlace(`https://wa.me/${telWhats(d.tel)}?text=${encodeURIComponent(texto)}`, true, 'whatsapp');
     else abrirEnlace(`mailto:${encodeURIComponent(d.email.trim())}?subject=${encodeURIComponent(asuntoEnvio())}&body=${encodeURIComponent(texto)}`, false);
 }
 function enviarCorreoGrupo() {
