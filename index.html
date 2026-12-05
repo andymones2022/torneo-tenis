@@ -3477,7 +3477,15 @@ function volcarDatos(c, slot, filas) {
 function marcarCong(c, slot, on) {
     db.bajas[c] = db.bajas[c] || {};
     if (on) db.bajas[c][slot] = 'cong';
-    else if (db.bajas[c][slot] === 'cong') delete db.bajas[c][slot];
+    /* Ya no se descongela solo: un congelado puesto a mano desde la tabla del grupo debe
+       sobrevivir a «Pasar confirmados». Se quita únicamente con el botón «Descongelar». */
+}
+function descongelar(c, slot) {
+    if (!puedeEditar()) return;
+    let nom = (db.jugadores[c] || [])[slot] || '';
+    if (!confirm('¿Descongelar a «' + nom + '» en ' + catTitulo(c) + '?\n\nVuelve a tener partidos aquí; pulsa «Generar programación» para darle horarios.')) return;
+    if (db.bajas[c] && db.bajas[c][slot] === 'cong') delete db.bajas[c][slot];
+    saveDB(); buildCategoriasDOM(c); updateStandings(c);
 }
 function slotsConJugador(c, nombres) {
     let keys = (nombres || []).map(n => claveNom(n)).filter(k => k && !/se busca/i.test(k)), out = [];
@@ -4506,9 +4514,9 @@ function updateStandings(cat) {
         tbody.innerHTML = t.stats.map((j, i) => {
             let clasifica = !j.baja && t.played > 0 && (numGroups === 1 ? i === 0 : (sembrados ? sembrados.has(j.slot) : i < 2));
             let estado = esCongelado(cat, j.slot)
-                ? `<td class="p-1 solo-admin"><span class="text-[10px] font-bold text-blue-700" title="Juega este torneo como pareja en una categoría mayor; aquí no se le programan partidos">❄ Congelado este torneo</span></td>`
+                ? `<td class="p-1 solo-admin"><span class="text-[10px] font-bold text-blue-700" title="Juega este torneo en otra categoría; aquí no se le programan partidos">❄ Congelado este torneo</span>${puedeEditar() ? ` <button class="text-[10px] underline text-gray-600" onclick="descongelar('${cat}', ${j.slot})" title="Vuelve a jugar en esta categoría">Descongelar</button>` : ''}</td>`
                 : `<td class="p-1 solo-admin"><select class="baja-select text-[10px] border border-gray-300 rounded bg-gray-50" data-cat="${cat}" data-slot="${j.slot}" title="Baja: el jugador no se presentó o se retiró">
-                <option value="">Activo</option><option value="sup" ${j.baja === 'sup' ? 'selected' : ''}>Baja: suprimir de la tabla</option><option value="wo" ${j.baja === 'wo' ? 'selected' : ''}>Baja: default a rivales</option></select></td>`;
+                <option value="">Activo</option><option value="sup" ${j.baja === 'sup' ? 'selected' : ''}>Baja: suprimir de la tabla</option><option value="wo" ${j.baja === 'wo' ? 'selected' : ''}>Baja: default a rivales</option><option value="cong">❄ Congelar: juega en otra categoría</option></select></td>`;
             if (j.baja) return `<tr class="bg-gray-100 text-gray-400 border-b"><td class="p-1">—</td><td class="p-1 text-left leading-tight whitespace-normal break-words line-through" style="min-width:110px;max-width:260px" title="${esc(j.nombre)}">${esc(j.nombre)} <span class="no-underline text-[10px] font-bold text-red-600" style="text-decoration:none;display:inline-block">BAJA${j.baja === 'sup' ? ' (suprimido)' : ''}</span></td>
                 <td class="p-1" colspan="${info.setsG ? 8 : 5}">${j.baja === 'sup' ? 'sus partidos no cuentan' : 'default a sus rivales'}</td>${estado}</tr>`;
             return `<tr class="${clasifica ? 'win-row' : 'bg-white'} border-b">
@@ -4727,7 +4735,11 @@ document.addEventListener('change', e => {
     } else if (t.classList.contains('baja-select')) {
         let cat = t.dataset.cat, slot = parseInt(t.dataset.slot);
         db.bajas[cat] = db.bajas[cat] || {};
-        if (t.value === 'sup' || t.value === 'wo') db.bajas[cat][slot] = t.value; else delete db.bajas[cat][slot];
+        if (t.value === 'cong') {
+            let nom = (db.jugadores[cat] || [])[slot] || '';
+            if (!confirm('¿Congelar a «' + nom + '» en ' + catTitulo(cat) + ' para este torneo?\n\nSu nombre sigue en la tabla, pero sin partidos y sin horarios.\nDespués pulsa «Generar programación» en esta categoría para que salga de los horarios.')) { t.value = esBaja(cat, slot) || ''; return; }
+            db.bajas[cat][slot] = 'cong';
+        } else if (t.value === 'sup' || t.value === 'wo') db.bajas[cat][slot] = t.value; else delete db.bajas[cat][slot];
         saveDB(); buildCategoriasDOM(cat); updateStandings(cat);
     } else if (t.classList.contains('wo-select')) {
         let cat = t.dataset.cat, key = t.dataset.key, c = t.closest('.match-container');
