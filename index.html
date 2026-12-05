@@ -80,6 +80,30 @@
         .mi-partido { background: #fff; border-radius: 12px; padding: 12px; border: 1px solid #e5e7eb; margin-bottom: 8px; }
         .mi-partido.prox { border: 2px solid #16a34a; }
         .sheet-btn { display: block; width: 100%; text-align: left; padding: 12px 8px; border-bottom: 1px solid #e5e7eb; font-size: 1rem; background: none; }
+        @media (max-width: 760px) {
+            #panel_ins .overflow-x-auto { overflow-x: visible; }
+            #panel_ins table.ins-tab { border: 0; }
+            #panel_ins table.ins-tab thead { display: none; }
+            #panel_ins table.ins-tab tbody, #panel_ins table.ins-tab tr, #panel_ins table.ins-tab td { display: block; width: auto; }
+            #panel_ins table.ins-tab tr { border: 2px solid #93c5fd; border-radius: 10px; background: #fff; padding: 6px; margin-bottom: 12px; }
+            #panel_ins table.ins-tab td { border: 0; border-top: 1px solid #e5e7eb; padding: 7px 4px; white-space: normal; font-size: 13px; }
+            #panel_ins table.ins-tab td:first-child { border-top: 0; }
+            #panel_ins table.ins-tab td[data-l]:before { content: attr(data-l); display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; font-weight: 700; margin-bottom: 2px; }
+            #panel_ins table.ins-tab td select, #panel_ins table.ins-tab td input { font-size: 16px; padding: 7px; max-width: 100%; }
+            #panel_ins table.ins-tab td .ins-ok { display: inline-block; padding: 9px 16px; font-size: 15px; margin-bottom: 4px; }
+            #panel_ins table.ins-tab td .ins-rec, #panel_ins table.ins-tab td .ins-wa, #panel_ins table.ins-tab td .ins-del { display: inline-block; padding: 6px 4px; font-size: 14px; }
+            #panel_ins .rp-box { flex: 1 1 29%; min-width: 0; }
+            .tor-wrap { overflow-x: visible; }
+            table.tor-tab { border: 0; }
+            table.tor-tab thead { display: none; }
+            table.tor-tab tbody, table.tor-tab tr, table.tor-tab td { display: block; width: auto; }
+            table.tor-tab tr { border: 2px solid #d1d5db; border-radius: 10px; background: #fff; padding: 6px; margin-bottom: 12px; }
+            table.tor-tab tr.bg-green-50 { border-color: #16a34a; }
+            table.tor-tab td { border: 0; border-top: 1px solid #e5e7eb; padding: 7px 4px; white-space: normal; }
+            table.tor-tab td:first-child { border-top: 0; }
+            table.tor-tab td[data-l]:before { content: attr(data-l); display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; font-weight: 700; margin-bottom: 2px; }
+            table.tor-tab td[data-l="Acciones"] .tor-btn, table.tor-tab td[data-l="Resultados"] .tor-btn { display: inline-block; margin: 0 4px 6px 0; padding: 8px 12px; font-size: 13px; }
+        }
         @media print { #cab_extra, #resumen_cards, #nav_app { display: none !important; } }
     
 .grupo-input{background:transparent;border:0;border-bottom:2px dashed #16a34a;font:inherit;color:inherit;text-align:center;min-width:2ch;padding:0;outline:none}
@@ -1756,7 +1780,7 @@ function renderTorneos() {
         html += `<p class="text-center text-gray-500 p-6">${admin ? 'Todavía no hay torneos. Usa "Nuevo torneo" o carga el calendario sugerido del año y ajusta las fechas.' : 'Todavía no hay torneos publicados.'}</p>`;
     } else {
         const colorEstado = { 'Propuesto': 'bg-gray-100 text-gray-700', 'Confirmado': 'bg-blue-100 text-blue-800', 'Inscripciones abiertas': 'bg-green-100 text-green-800', 'En curso': 'bg-amber-100 text-amber-900', 'Terminado': 'bg-gray-200 text-gray-600', 'Cancelado': 'bg-red-100 text-red-700' };
-        html += `<div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr class="bg-gray-100 text-gray-600 text-left">
+        html += `<div class="overflow-x-auto tor-wrap"><table class="tor-tab w-full text-sm border-collapse"><thead><tr class="bg-gray-100 text-gray-600 text-left">
             <th class="p-2 border">Fechas</th><th class="p-2 border">Torneo</th><th class="p-2 border">Categorías</th><th class="p-2 border">Cierre de inscripciones</th><th class="p-2 border">Cooperación</th><th class="p-2 border">Premios</th><th class="p-2 border">Estado</th><th class="p-2 border no-print">Resultados</th>${admin ? '<th class="p-2 border no-print">Acciones</th>' : ''}</tr></thead><tbody>` +
             lista.map(x => {
                 let activo = x.id === db.activo, cats = x.cats || {};
@@ -1768,15 +1792,15 @@ function renderTorneos() {
                 let coop = x.coop ? `$${Number(x.coop).toLocaleString('es-MX')}${x.coopNota ? ' ' + esc(x.coopNota) : ''}` : '—';
                 let extra = [x.tipo, modal, x.sede, x.invitados ? 'Invitados: ' + x.invitados : '', x.cupo ? 'Cupo: ' + x.cupo + ' por categoría' : '', x.org ? 'Contacto: ' + x.org + (x.tel ? ' ' + x.tel : '') : '', x.notas].filter(z => z).map(esc).join(' · ');
                 return `<tr class="border-b align-top ${activo ? 'bg-green-50' : ''}">
-                    <td class="p-2 border whitespace-nowrap font-bold">${rangoFechas(x)}${dias ? `<div class="text-xs font-normal text-gray-500">${dias} día(s) de juego</div>` : ''}</td>
-                    <td class="p-2 border"><div class="font-bold text-gray-800">${esc(x.nombre || '(sin nombre)')} ${activo ? '<span class="text-xs bg-green-600 text-white rounded px-2 py-0.5 align-middle">EN OPERACIÓN</span>' : ''}</div><div class="text-xs text-gray-500">${extra}</div></td>
-                    <td class="p-2 border text-xs">${esc(nomCats) || '—'}</td>
-                    <td class="p-2 border text-xs whitespace-nowrap">${cierre}</td>
-                    <td class="p-2 border text-xs">${coop}</td>
-                    <td class="p-2 border text-xs">${esc(premios) || '—'}</td>
-                    <td class="p-2 border"><span class="text-xs font-bold rounded px-2 py-0.5 ${colorEstado[x.estado] || 'bg-gray-100'}">${esc(x.estado || '')}</span></td>
-                    <td class="p-2 border whitespace-nowrap no-print">${db.archivo[x.id] ? `<button class="tor-btn px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-400 hover:bg-amber-200" data-acc="ver" data-id="${x.id}">📚 Ver resultados</button>` : (activo ? '<span class="text-xs text-green-700 font-bold">ver en las pestañas de categorías</span>' : '<span class="text-xs text-gray-400">sin resultados</span>')}</td>
-                    ${admin ? `<td class="p-2 border whitespace-nowrap no-print">
+                    <td class="p-2 border whitespace-nowrap font-bold" data-l="Fechas">${rangoFechas(x)}${dias ? `<div class="text-xs font-normal text-gray-500">${dias} día(s) de juego</div>` : ''}</td>
+                    <td class="p-2 border" data-l="Torneo"><div class="font-bold text-gray-800">${esc(x.nombre || '(sin nombre)')} ${activo ? '<span class="text-xs bg-green-600 text-white rounded px-2 py-0.5 align-middle">EN OPERACIÓN</span>' : ''}</div><div class="text-xs text-gray-500">${extra}</div></td>
+                    <td class="p-2 border text-xs" data-l="Categorías">${esc(nomCats) || '—'}</td>
+                    <td class="p-2 border text-xs whitespace-nowrap" data-l="Cierre de inscripciones">${cierre}</td>
+                    <td class="p-2 border text-xs" data-l="Cooperación">${coop}</td>
+                    <td class="p-2 border text-xs" data-l="Premios">${esc(premios) || '—'}</td>
+                    <td class="p-2 border" data-l="Estado"><span class="text-xs font-bold rounded px-2 py-0.5 ${colorEstado[x.estado] || 'bg-gray-100'}">${esc(x.estado || '')}</span></td>
+                    <td class="p-2 border whitespace-nowrap no-print" data-l="Resultados">${db.archivo[x.id] ? `<button class="tor-btn px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-400 hover:bg-amber-200" data-acc="ver" data-id="${x.id}">📚 Ver resultados</button>` : (activo ? '<span class="text-xs text-green-700 font-bold">ver en las pestañas de categorías</span>' : '<span class="text-xs text-gray-400">sin resultados</span>')}</td>
+                    ${admin ? `<td class="p-2 border whitespace-nowrap no-print" data-l="Acciones">
                         <button class="tor-btn px-2 py-1 rounded text-xs font-bold bg-gray-200 hover:bg-gray-300" data-acc="editar" data-id="${x.id}">Editar</button>
                         ${nube.activa ? `<button class="tor-btn px-2 py-1 rounded text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300 hover:bg-blue-200" data-acc="ins" data-id="${x.id}">📥 Inscripciones${nPend(x.id) ? ' (' + nPend(x.id) + ' por revisar)' : ''}</button>
                         <button class="tor-btn px-2 py-1 rounded text-xs font-bold bg-gray-100 hover:bg-gray-200" data-acc="qrins" data-id="${x.id}" title="QR y cartel de inscripción de este torneo">📲 QR</button>` : ''}
@@ -3258,7 +3282,7 @@ function htmlInscripciones(tid) {
         let conf = rows.filter(f => f.g.e === 'C').length, usados = M === 'S' ? conf : Math.ceil(conf / 2);
         const opt = (v, t, sel) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${t}</option>`;
         h += `<div class="mt-4"><div class="font-bold text-gray-800">${esc(catNomK(k, c))} <span class="text-xs font-normal text-gray-500">· ${PRUEBAS[M]} · ${M === 'S' ? 'confirmados' : 'parejas confirmadas'}: ${usados}${cupo ? ' de ' + cupo : ''}</span></div>
-            <div class="overflow-x-auto"><table class="w-full text-xs border-collapse mt-1"><thead><tr class="bg-gray-100 text-gray-600 text-left"><th class="p-1 border">Jugador</th><th class="p-1 border">Pareja</th><th class="p-1 border">Estado</th><th class="p-1 border">Cuota $</th><th class="p-1 border">Pagado $</th><th class="p-1 border">Método</th><th class="p-1 border">Pago</th><th class="p-1 border"></th></tr></thead><tbody>
+            <div class="overflow-x-auto"><table class="ins-tab w-full text-xs border-collapse mt-1"><thead><tr class="bg-gray-100 text-gray-600 text-left"><th class="p-1 border">Jugador</th><th class="p-1 border">Pareja</th><th class="p-1 border">Estado</th><th class="p-1 border">Cuota $</th><th class="p-1 border">Pagado $</th><th class="p-1 border">Método</th><th class="p-1 border">Pago</th><th class="p-1 border"></th></tr></thead><tbody>
             ${rows.map(f => {
                 let m = f.g.m != null ? f.g.m : cuota, ab = f.g.ab || 0, ep = estadoPago(m, ab), e = f.g.e || 'S', pf = f.pf;
                 if (e === 'C') { total.esp += parseFloat(m) || 0; total.cob += parseFloat(ab) || 0; }
@@ -3271,14 +3295,14 @@ function htmlInscripciones(tid) {
                     if (!p || !p.mutua) par += `<div><select class="ins-pj border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">Emparejar con…</option>${libres.map(x => `<option value="${x.id}">${esc(x.nom)}</option>`).join('')}</select>${libres.length ? ` <span class="text-[11px] text-gray-500">${libres.length} libre${libres.length > 1 ? 's' : ''}</span>` : ' <span class="text-[11px] text-gray-500">nadie libre todavía</span>'}${p && p.pid && perf.meta[p.pid] && (perf.meta[p.pid].tel) ? ` <button class="ins-wapar underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">avisar a su pareja</button>` : ''}</div>`;
                 }
                 if (M !== 'S' && (!f.par || !f.par.mutua)) par += htmlAsignar(tid, c, f, rows, k);
-                return `<tr class="border-b align-top"><td class="p-1 border"><div class="font-bold">${esc(f.nom)}</div><div>${chip}</div>${pf.id && nivelTxt(perf.meta[pf.id]) ? `<div class="text-purple-800" title="Escalera · rankings · UTR">🌱 ${esc(nivelTxt(perf.meta[pf.id]))}</div>` : ''}${(M !== 'S' && pf.id && f.par && f.par.pid && perf.meta[f.par.pid] && parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T))) ? `<div class="text-amber-700">⚠ pareja con niveles distintos: ${esc(parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T)))}</div>` : ''}<div class="text-gray-500">📱 ${esc(f.r.tel || '')}${f.r.tutor ? ' · tutor: ' + esc(f.r.tutor) : ''}${edadDe(f.r.nac) !== '' && edadDe(f.r.nac) < 18 ? ' <b class="text-amber-700">menor</b>' : ''}</div></td>
-                    <td class="p-1 border">${par}</td>
-                    <td class="p-1 border"><select class="ins-e border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}">${Object.keys(ESTADOS_INS).map(v => opt(v, ESTADOS_INS[v], e)).join('')}</select></td>
-                    <td class="p-1 border"><input type="number" min="0" class="ins-m border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${m}"></td>
-                    <td class="p-1 border"><input type="number" min="0" class="ins-ab border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${ab || ''}"><button class="ins-pag ml-1 underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Marcar pagado completo">todo</button></td>
-                    <td class="p-1 border"><select class="ins-mt border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">—</option>${['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map(v => opt(v, v, f.g.mt)).join('')}</select></td>
-                    <td class="p-1 border"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? `<div class="text-red-700 font-bold">⚠ nombre repetido</div><div class="text-gray-600 text-[11px]">recibida ${fechaIns(f.r)} · folio ${folioDe(f.id)}</div><button class="ins-borrar rounded bg-red-600 text-white px-2 py-0.5 font-bold mt-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra esta solicitud completa; la otra con el mismo nombre no se toca">🗑 Borrar esta solicitud</button>` : ''}</td>
-                    <td class="p-1 border whitespace-nowrap">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button> <button class="ins-del text-red-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar esta categoría de la inscripción">✕</button></td></tr>`;
+                return `<tr class="border-b align-top"><td class="p-1 border" data-l="Jugador"><div class="font-bold">${esc(f.nom)}</div><div>${chip}</div>${pf.id && nivelTxt(perf.meta[pf.id]) ? `<div class="text-purple-800" title="Escalera · rankings · UTR">🌱 ${esc(nivelTxt(perf.meta[pf.id]))}</div>` : ''}${(M !== 'S' && pf.id && f.par && f.par.pid && perf.meta[f.par.pid] && parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T))) ? `<div class="text-amber-700">⚠ pareja con niveles distintos: ${esc(parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T)))}</div>` : ''}<div class="text-gray-500">📱 ${esc(f.r.tel || '')}${f.r.tutor ? ' · tutor: ' + esc(f.r.tutor) : ''}${edadDe(f.r.nac) !== '' && edadDe(f.r.nac) < 18 ? ' <b class="text-amber-700">menor</b>' : ''}</div></td>
+                    <td class="p-1 border" data-l="Pareja">${par}</td>
+                    <td class="p-1 border" data-l="Estado de la solicitud"><select class="ins-e border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}">${Object.keys(ESTADOS_INS).map(v => opt(v, ESTADOS_INS[v], e)).join('')}</select></td>
+                    <td class="p-1 border" data-l="Cuota $"><input type="number" min="0" class="ins-m border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${m}"></td>
+                    <td class="p-1 border" data-l="Pagado $"><input type="number" min="0" class="ins-ab border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${ab || ''}"><button class="ins-pag ml-1 underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Marcar pagado completo">todo</button></td>
+                    <td class="p-1 border" data-l="Método de pago"><select class="ins-mt border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">—</option>${['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map(v => opt(v, v, f.g.mt)).join('')}</select></td>
+                    <td class="p-1 border" data-l="Pago"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? `<div class="text-red-700 font-bold">⚠ nombre repetido</div><div class="text-gray-600 text-[11px]">recibida ${fechaIns(f.r)} · folio ${folioDe(f.id)}</div><button class="ins-borrar rounded bg-red-600 text-white px-2 py-0.5 font-bold mt-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra esta solicitud completa; la otra con el mismo nombre no se toca">🗑 Borrar esta solicitud</button>` : ''}</td>
+                    <td class="p-1 border whitespace-nowrap" data-l="Acciones">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button> <button class="ins-del text-red-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar esta categoría de la inscripción">✕</button></td></tr>`;
             }).join('')}</tbody></table></div></div>`;
     });
     let nombresDL = Object.keys(perf.meta).map(i => `<option value="${esc(perf.meta[i].nombre)} · ${numTxt(parseInt(perf.meta[i].num) || 0)}">`).join('');
@@ -4732,7 +4756,7 @@ document.addEventListener('click', e => {
         if (acc === 'nuevo') { torEdit = nuevoTorneo(); saveDB(); renderTorneos(); window.scrollTo(0, 0); }
         else if (acc === 'editar') { torEdit = id; renderTorneos(); window.scrollTo(0, 0); }
         else if (acc === 'cerrar') { torEdit = ''; renderTorneos(); }
-        else if (acc === 'ins') { torIns = id; renderTorneos(); setTimeout(() => { let p = document.getElementById('panel_ins'); if (p) p.scrollIntoView({ behavior: 'smooth' }); }, 30); }
+        else if (acc === 'ins') { abrirPanelIns(id); }
         else if (acc === 'cerrarins') { torIns = ''; renderTorneos(); }
         else if (acc === 'qrins') { qrCtx = null; mostrarQR(ctxTorneo(db.torneos[id], id)); }
         else if (acc === 'pasar') pasarConfirmados(id);
@@ -4907,7 +4931,21 @@ function pendientesIns() {
         return n;
     } catch (e) { return 0; }
 }
-function navAdminTap() { if (puedeEditar()) openTab('Inscripciones'); else abrirLogin(); }
+/* Abre el panel donde se autoriza, empareja y cobra (vive en la pestaña Torneos) */
+function abrirPanelIns(tid) {
+    if (!puedeEditar()) { abrirLogin(); return; }
+    tid = tid || db.activo;
+    if (!tid || !db.torneos[tid]) {
+        let ids = Object.keys(db.torneos);
+        tid = ids.find(i => db.torneos[i].estado === 'Inscripciones abiertas') || ids[0] || '';
+    }
+    if (!tid) { alert('Todavía no hay ninguna ficha de torneo. Créala en la pestaña Torneos.'); return; }
+    torIns = tid;
+    openTab('Torneos');
+    renderTorneos();
+    setTimeout(() => { let p = document.getElementById('panel_ins'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+}
+function navAdminTap() { if (puedeEditar()) abrirPanelIns(); else abrirLogin(); }
 /* El sexto botón de la barra inferior: «Entrar» para quien no ha entrado y
    «Inscr.» (con el número de solicitudes por revisar) para los administradores. */
 function pintarNavApp() {
@@ -4944,7 +4982,8 @@ function menuApp(k) {
         it = [];
         if (puedeEditar()) {
             let np = pendientesIns();
-            it.push(['<b>📝 Inscripciones</b>' + (np ? ' <span class="text-xs" style="color:#dc2626">— ' + np + ' por revisar</span>' : '') + '<br><span class="text-xs text-gray-500">Autorizar, emparejar, cobrar</span>', "irTab('Inscripciones')"],
+            it.push(['<b>📝 Inscripciones al torneo</b>' + (np ? ' <span class="text-xs" style="color:#dc2626">— ' + np + ' por revisar</span>' : '') + '<br><span class="text-xs text-gray-500">Autorizar, emparejar, cobrar</span>', 'cerrarSheet();abrirPanelIns()'],
+                ['✍️ Capturar nombres a mano<br><span class="text-xs text-gray-500">Llenar los cuadros sin inscripción en línea</span>', "irTab('Inscripciones')"],
                 ['🪪 Perfiles de jugadores', "irTab('Perfiles')"], ['👥 Jugadores y resultados', "irTab('Jugadores')"],
                 ['✏️ Datos del torneo y categorías', 'cerrarSheet();abrirDatosTorneo()'], ['🔮 Simulador', "irTab('Simulador')"]);
             if (nube.activa) it.push(['🔐 Capturistas', "irTab('Capturistas')"]);
