@@ -3389,16 +3389,42 @@ async function emparejar(tid, id, c, otro) {
     avisoFlotante('🤝 ' + A.nom + ' + ' + B.nom);
     setTimeout(autoPasarPendientes, 300);
 }
+/* Si este inscrito fue traído a la categoría «c» desde otra suya (y quedó congelado
+   allá), devuelve esa categoría real; si no, cadena vacía. */
+function catCongeladaPor(tid, id, c) {
+    let r = (perf.ins[tid] || {})[id], T = db.torneos[tid]; if (!r || !T) return '';
+    return Object.keys(r.p || {}).find(c2 => c2 !== c && (r.p[c2] || {}).cong === c && T.cats && T.cats[c2]) || '';
+}
+/* Lo regresa a su categoría real: sale de la prestada y se descongela en la suya,
+   como quien busca compañero. */
+function updRegresar(tid, id, c, otraC) {
+    let up = {};
+    up['inscripciones/' + tid + '/' + id + '/p/' + c] = null;
+    up['gest/' + tid + '/' + id + '/' + c] = null;
+    let b = 'inscripciones/' + tid + '/' + id + '/p/' + otraC + '/';
+    up[b + 'cong'] = null; up[b + 'sp'] = true;
+    _miCambio[tid + '|' + id + '|' + otraC] = Date.now();
+    return up;
+}
 async function deshacerPareja(tid, id, c) {
     let rows = filasCat(tid, c), A = rows.find(x => x.id === id); if (!A) return;
     let B = A.g.pj ? rows.find(x => x.id === A.g.pj) : (A.par && A.par.row ? A.par.row : null);
-    if (!confirm('¿Deshacer la pareja de «' + A.nom + '»' + (B ? ' con «' + B.nom + '»' : '') + '?\n\nSe borra el enlace y también el nombre de pareja que escribieron en su solicitud.\nLos dos vuelven a la lista de quienes buscan compañero.')) return;
+    /* Quien vino prestado de una categoría menor tiene que regresar a la suya. */
+    let traidos = [A, B].filter(x => x).map(x => ({ id: x.id, nom: x.nom, otraC: catCongeladaPor(tid, x.id, c) })).filter(z => z.otraC);
+    let txt = '¿Deshacer la pareja de «' + A.nom + '»' + (B ? ' con «' + B.nom + '»' : '') + '?\n\nSe borra el enlace y también el nombre de pareja que escribieron en su solicitud.\nLos dos vuelven a la lista de quienes buscan compañero.';
+    traidos.forEach(z => { txt += '\n\n❄ «' + z.nom + '» había venido de «' + catTitulo(z.otraC) + '»: sale de «' + catTitulo(c) + '» y regresa a su categoría, ya sin estar congelado, buscando compañero.'; });
+    if (!confirm(txt)) return;
     const toco = i => { _miCambio[tid + '|' + i + '|' + c] = Date.now(); };
-    let ids = [id, B && B.id].filter(x => x);
-    try { await nube.api.update(nube.api.ref(nube.rtdb), updSoltar(tid, c, ids)); }
+    let traidosIds = traidos.map(z => z.id), ids = [id, B && B.id].filter(x => x);
+    let up = updSoltar(tid, c, ids.filter(i => traidosIds.indexOf(i) < 0));
+    traidos.forEach(z => Object.assign(up, updRegresar(tid, z.id, c, z.otraC)));
+    try { await nube.api.update(nube.api.ref(nube.rtdb), up); }
     catch (x) { alert('No se pudo deshacer: ' + x.message); return; }
-    ids.forEach(toco);
-    avisoFlotante('Pareja deshecha · pulsa «Pasar confirmados a las categorías» para actualizar el cuadro');
+    ids.filter(i => traidosIds.indexOf(i) < 0).forEach(toco);
+    avisoFlotante(traidos.length
+        ? '❄ ' + traidos[0].nom + ' regresó a ' + catTitulo(traidos[0].otraC) + ' · pulsa «Pasar confirmados a las categorías»'
+        : 'Pareja deshecha · pulsa «Pasar confirmados a las categorías» para actualizar el cuadro');
+    setTimeout(autoPasarPendientes, 300);
 }
 async function asignarCompanero(tid, id, c, pid) {
     let T = db.torneos[tid], m = perf.meta[pid], f = filasCat(tid, c).find(x => x.id === id); if (!T || !m || !f) return;
@@ -3665,8 +3691,12 @@ document.addEventListener('click', async e => {
         return;
     }
     if (t.classList.contains('ins-del')) {
-        let r = (perf.ins[tid] || {})[id]; if (!r || !confirm(`¿Quitar esta categoría de la inscripción de "${r.nombre}"? No se puede deshacer.`)) return;
+        let r = (perf.ins[tid] || {})[id]; if (!r) return;
+        let vuelveA = catCongeladaPor(tid, id, c);
+        if (!confirm(`¿Quitar esta categoría de la inscripción de "${r.nombre}"? No se puede deshacer.`
+            + (vuelveA ? `\n\n❄ Había venido de «${catTitulo(vuelveA)}»: regresa a esa categoría, ya sin estar congelado.` : ''))) return;
         let up = { ['gest/' + tid + '/' + id + '/' + c]: null };
+        if (vuelveA) Object.assign(up, updRegresar(tid, id, c, vuelveA));
         if (Object.keys(r.p || {}).length <= 1) up['inscripciones/' + tid + '/' + id] = null; else up['inscripciones/' + tid + '/' + id + '/p/' + c] = null;
         /* Si tenía pareja en esa categoría, el otro se queda suelto de verdad. */
         let yo = filasCat(tid, id && c ? c : c).find(z => z.id === id), ex = (yo && yo.par && yo.par.row) || null;
