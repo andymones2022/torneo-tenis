@@ -382,10 +382,12 @@ function hasPhaseScores(cat, fase) { return Object.keys(db.scores[cat]).some(k =
 function clearPhaseScores(cat, fase) { Object.keys(db.scores[cat]).forEach(k => { if (faseDeKey(k) === fase) delete db.scores[cat][k]; }); }
 function esBaja(cat, slot) {
     let b = (db.bajas && db.bajas[cat]) || {};
-    if (b[slot] === 'cong') return 'sup';   /* congelado: sube de categoría, aquí no juega */
+    if (b[slot] === 'cong' || b[slot] === 'congi') return 'sup';   /* congelado: juega en otra categoría, aquí no */
     return b[slot] === 'sup' || b[slot] === 'wo' ? b[slot] : '';
 }
-function esCongelado(cat, slot) { return !!((db.bajas && db.bajas[cat] || {})[slot] === 'cong'); }
+/* 'cong' = congelado a mano desde la tabla (sólo se quita con «Descongelar»)
+   'congi' = congelado por su inscripción (lo pone y lo quita «Pasar confirmados») */
+function esCongelado(cat, slot) { let v = (db.bajas && db.bajas[cat] || {})[slot]; return v === 'cong' || v === 'congi'; }
 
 /* Tamaños de grupo equilibrados. N par: los grandes primero. N impar: los de tamaño par primero. */
 function getGroupSizes(N, G) {
@@ -545,7 +547,7 @@ function fromRemote(pub, priv) {
             if (g.length && o.length) d.sembrado[c] = { orden: o, grupos: g, sd: parseInt(sbn.sd) || 0, crit: String(sbn.crit || '').slice(0, 40), ts: sbn.ts || 0 };
         }
         let bj = obj(obj(pub.bajas)[c]);
-        Object.keys(bj).forEach(k => { if (bj[k] === 'sup' || bj[k] === 'wo' || bj[k] === 'cong') d.bajas[c][k] = bj[k]; });
+        Object.keys(bj).forEach(k => { if (bj[k] === 'sup' || bj[k] === 'wo' || bj[k] === 'cong' || bj[k] === 'congi') d.bajas[c][k] = bj[k]; });
         let sb = obj(pub.siembra)[c];
         if (sb && typeof sb === 'object') { let arr = Object.keys(sb).sort((a, b) => a - b).map(k => parseInt(sb[k])); if (arr.length && arr.every(x => !isNaN(x))) d.siembra[c] = arr; }
         let vc = obj(obj(pub.vinc)[c]);
@@ -3500,17 +3502,20 @@ function volcarDatos(c, slot, filas) {
    Ignora el texto «SE BUSCA COMPAÑERO», que no es una persona. */
 /* Marca (o quita) el estado «congelado» del casillero: así no entra en la tabla ni se le
    programan partidos en esa categoría, pero su nombre sigue apareciendo. */
+/* Congelado que viene de la inscripción ('congi'): «Pasar confirmados» lo pone y lo quita,
+   para que al deshacer la pareja el jugador vuelva a jugar en su categoría. El congelado
+   puesto a mano ('cong') no se toca aquí: sólo se quita con el botón «Descongelar». */
 function marcarCong(c, slot, on) {
     db.bajas[c] = db.bajas[c] || {};
-    if (on) db.bajas[c][slot] = 'cong';
-    /* Ya no se descongela solo: un congelado puesto a mano desde la tabla del grupo debe
-       sobrevivir a «Pasar confirmados». Se quita únicamente con el botón «Descongelar». */
+    let v = db.bajas[c][slot];
+    if (on) { if (v !== 'cong') db.bajas[c][slot] = 'congi'; }
+    else if (v === 'congi') delete db.bajas[c][slot];
 }
 function descongelar(c, slot) {
     if (!puedeEditar()) return;
     let nom = (db.jugadores[c] || [])[slot] || '';
     if (!confirm('¿Descongelar a «' + nom + '» en ' + catTitulo(c) + '?\n\nVuelve a tener partidos aquí; pulsa «Generar programación» para darle horarios.')) return;
-    if (db.bajas[c] && db.bajas[c][slot] === 'cong') delete db.bajas[c][slot];
+    if (db.bajas[c] && (db.bajas[c][slot] === 'cong' || db.bajas[c][slot] === 'congi')) delete db.bajas[c][slot];
     saveDB(); buildCategoriasDOM(c); updateStandings(c);
 }
 function slotsConJugador(c, nombres) {
