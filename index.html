@@ -3408,6 +3408,24 @@ function updRegresar(tid, id, c, otraC) {
     _miCambio[tid + '|' + id + '|' + otraC] = Date.now();
     return up;
 }
+/* Lo saca del cuadro de la categoría prestada y le quita el congelado en la suya, aquí
+   mismo, sin depender de que alguien pulse «Pasar confirmados». Devuelve las categorías
+   que hay que repintar. */
+function regresarEnCuadros(nom, cPrestada, cReal) {
+    let k = claveNom(nom), tocadas = {};
+    slotsConJugador(cPrestada, [nom]).forEach(sl => {
+        let partes = String((db.jugadores[cPrestada] || [])[sl] || '').split('/').map(t => t.trim()).filter(t => t);
+        let quedan = partes.filter(t => claveNom(t) !== k);
+        db.jugadores[cPrestada][sl] = !quedan.length ? ''
+            : (catModo(cPrestada) === 'S' ? quedan[0] : quedan[0] + ' / SE BUSCA COMPAÑERO');
+        tocadas[cPrestada] = 1;
+    });
+    let b = db.bajas[cReal] || {};
+    slotsConJugador(cReal, [nom]).forEach(sl => {
+        if (b[sl] === 'cong' || b[sl] === 'congi') { delete b[sl]; tocadas[cReal] = 1; }
+    });
+    return Object.keys(tocadas);
+}
 async function deshacerPareja(tid, id, c) {
     let rows = filasCat(tid, c), A = rows.find(x => x.id === id); if (!A) return;
     let B = A.g.pj ? rows.find(x => x.id === A.g.pj) : (A.par && A.par.row ? A.par.row : null);
@@ -3423,8 +3441,15 @@ async function deshacerPareja(tid, id, c) {
     try { await nube.api.update(nube.api.ref(nube.rtdb), up); }
     catch (x) { alert('No se pudo deshacer: ' + x.message); return; }
     ids.filter(i => traidosIds.indexOf(i) < 0).forEach(toco);
+    /* Arreglar los cuadros en el acto: sale de la categoría prestada y se descongela en la suya. */
+    let tocadas = {};
+    traidos.forEach(z => regresarEnCuadros(z.nom, c, z.otraC).forEach(cc => tocadas[cc] = 1));
+    if (Object.keys(tocadas).length) {
+        saveDB();
+        Object.keys(tocadas).forEach(cc => { try { buildCategoriasDOM(cc); updateStandings(cc); } catch (e) {} });
+    }
     avisoFlotante(traidos.length
-        ? '❄ ' + traidos[0].nom + ' regresó a ' + catTitulo(traidos[0].otraC) + ' · pulsa «Pasar confirmados a las categorías»'
+        ? '❄ ' + traidos[0].nom + ' salió de ' + catTitulo(c) + ' y regresó a ' + catTitulo(traidos[0].otraC) + ' · pulsa «Generar programación» en las dos categorías'
         : 'Pareja deshecha · pulsa «Pasar confirmados a las categorías» para actualizar el cuadro');
     setTimeout(autoPasarPendientes, 300);
 }
