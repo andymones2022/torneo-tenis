@@ -90,6 +90,7 @@
             #panel_ins table.ins-tab td:first-child { border-top: 0; }
             #panel_ins table.ins-tab td[data-l]:before { content: attr(data-l); display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; font-weight: 700; margin-bottom: 2px; }
             #panel_ins table.ins-tab td select, #panel_ins table.ins-tab td input { font-size: 16px; padding: 7px; max-width: 100%; }
+            #panel_ins table.ins-tab td textarea { width: 100%; font-size: 15px; padding: 6px; }
             #panel_ins table.ins-tab td .ins-ok { display: inline-block; padding: 9px 16px; font-size: 15px; margin-bottom: 4px; }
             #panel_ins table.ins-tab td .ins-rec, #panel_ins table.ins-tab td .ins-wa, #panel_ins table.ins-tab td .ins-del { display: inline-block; padding: 6px 4px; font-size: 14px; }
             #panel_ins .rp-box { flex: 1 1 29%; min-width: 0; }
@@ -3097,6 +3098,19 @@ function parejaFila(rows, f) {
 }
 function nPend(tid) { return listaIns(tid).reduce((n, x) => n + Object.keys(x.r.p || {}).filter(c => (gestDe(tid, x.id, c).e || 'S') === 'S').length, 0); }
 function estadoPago(m, ab) { m = parseFloat(m) || 0; ab = parseFloat(ab) || 0; if (m <= 0) return ['Exento', 'bg-gray-100 text-gray-600']; if (ab >= m) return ['Pagado', 'bg-green-100 text-green-800']; if (ab > 0) return ['Parcial', 'bg-amber-100 text-amber-900']; return ['Pendiente', 'bg-red-100 text-red-700']; }
+/* Al rechazar o mandar a lista de espera se pide el motivo, si no hay nota todavía.
+   Devuelve los cambios a guardar, o null si el administrador canceló. */
+function cambiosEstado(tid, id, c, v) {
+    let g0 = gestDe(tid, id, c), cambios = { e: v };
+    if ((v === 'R' || v === 'L') && !String(g0.nota || '').trim()) {
+        let q = prompt(v === 'R'
+            ? '¿Por qué se rechaza esta solicitud?\n\nEl jugador la ve al consultar su folio y va en el mensaje de WhatsApp.'
+            : '¿Por qué queda en lista de espera?\n\nEl jugador la ve al consultar su folio y va en el mensaje de WhatsApp.', '');
+        if (q === null) return null;
+        if (String(q).trim()) cambios.nota = String(q).trim();
+    }
+    return cambios;
+}
 function gestSet(tid, id, c, obj) {
     let up = {}; Object.keys(obj).forEach(k => { up['gest/' + tid + '/' + id + '/' + c + '/' + k] = obj[k] === '' ? null : obj[k]; });
     return nube.api.update(nube.api.ref(nube.rtdb), up).catch(x => alert('No se pudo guardar: ' + x.message));
@@ -3117,7 +3131,7 @@ function espejoIns() {
                 Object.keys(x.r.p || {}).forEach(c => {
                     let k = T.cats && T.cats[c]; if (!k) return;
                     let g = gestDe(tid, x.id, c), cu = parseFloat(g.m != null ? g.m : cuotaDe(T)) || 0;
-                    cs[c] = { n: catNomK(k, c), e: g.e || 'S', m: cu, ab: parseFloat(g.ab) || 0 };
+                    cs[c] = { n: catNomK(k, c), e: g.e || 'S', m: cu, ab: parseFloat(g.ab) || 0, nt: String(g.nota || '').trim() || null };
                 });
                 m[folioDe(x.id)] = { j: nomCorto(x.r.nombre), cs };
             });
@@ -3155,7 +3169,7 @@ function datosReporte(tid, filtro) {
             if (filtro === 'S' && e !== 'S') return; if (filtro === 'C' && e !== 'C') return; if (filtro === 'L' && e !== 'L') return; if (filtro === 'R' && e !== 'R') return;
             if (filtro === 'D' && !(sal > 0 && e !== 'R')) return;
             if (filtro === 'P' && !(e !== 'R' && cu > 0 && ab >= cu)) return; if (filtro === 'PP' && !(e !== 'R' && ab > 0 && ab < cu)) return; if (filtro === 'N' && !(e !== 'R' && cu > 0 && ab <= 0)) return;
-            rows.push({ nom: f.nom, par: M === 'S' ? '' : (f.par ? f.par.nom : SE_BUSCA_TXT), tel: f.r.tel || '', e: FOLIO_E[e], cu, ab, sal, fol: folioDe(f.id) });
+            rows.push({ nom: f.nom, par: M === 'S' ? '' : (f.par ? f.par.nom : SE_BUSCA_TXT), tel: f.r.tel || '', e: FOLIO_E[e], cu, ab, sal, fol: folioDe(f.id), nt: String(f.g.nota || '').trim() });
             if (e !== 'R') { tot.n++; tot.cu += cu; tot.ab += ab; }
         });
         if (rows.length) secs.push({ cat: catNomK(k, c), rows });
@@ -3170,11 +3184,11 @@ function reporteHTML(R) {
         <div style="margin-bottom:8px">Por revisar: <b>${R.cnt.S}</b> · Confirmadas: <b>${R.cnt.C}</b> · Lista de espera: <b>${R.cnt.L}</b> · Rechazadas: <b>${R.cnt.R}</b><br>
         Cuota total: <b>${pesos(R.tot.cu)}</b> · Cobrado: <b>${pesos(R.tot.ab)}</b> · Por cobrar: <b>${pesos(Math.max(0, R.tot.cu - R.tot.ab))}</b> <span style="color:#666">(sin contar rechazadas)</span></div>
         ${R.secs.map(sc => `<div style="font-weight:bold;margin-top:8px">${esc(sc.cat)}</div><table style="width:100%;border-collapse:collapse"><thead><tr style="background:#eee">${['#', 'Jugador', 'Pareja', 'Celular', 'Estado', 'Cuota', 'Abonado', 'Saldo', 'Folio'].map(h => `<th style="border:1px solid #999;padding:2px 4px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>
-        ${sc.rows.map((r, i) => `<tr><td style="border:1px solid #999;padding:2px 4px">${i + 1}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.nom)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.par)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.tel)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.e)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right">${pesos(r.cu)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right">${pesos(r.ab)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right;${r.sal > 0 ? 'font-weight:bold' : ''}">${pesos(r.sal)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.fol)}</td></tr>`).join('')}</tbody></table>`).join('') || '<p>No hay solicitudes con ese filtro.</p>'}</div>`;
+        ${sc.rows.map((r, i) => `<tr><td style="border:1px solid #999;padding:2px 4px">${i + 1}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.nom)}${r.nt ? `<div style="color:#444;font-size:10px">» ${esc(r.nt)}</div>` : ''}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.par)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.tel)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.e)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right">${pesos(r.cu)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right">${pesos(r.ab)}</td><td style="border:1px solid #999;padding:2px 4px;text-align:right;${r.sal > 0 ? 'font-weight:bold' : ''}">${pesos(r.sal)}</td><td style="border:1px solid #999;padding:2px 4px">${esc(r.fol)}</td></tr>`).join('')}</tbody></table>`).join('') || '<p>No hay solicitudes con ese filtro.</p>'}</div>`;
 }
 function reporteTexto(R) {
     let t = '*Reporte de inscripciones*\n' + (R.T.nombre || '') + '\nPor revisar ' + R.cnt.S + ' · Confirmadas ' + R.cnt.C + ' · Espera ' + R.cnt.L + ' · Rechazadas ' + R.cnt.R + '\nCuota ' + pesos(R.tot.cu) + ' · Cobrado ' + pesos(R.tot.ab) + ' · Por cobrar ' + pesos(Math.max(0, R.tot.cu - R.tot.ab)) + '\n';
-    R.secs.forEach(sc => { t += '\n*' + sc.cat + '*\n'; sc.rows.forEach((r, i) => { t += (i + 1) + '. ' + r.nom + (r.par ? ' / ' + r.par : '') + ' — ' + r.e + (r.sal > 0 ? ' (debe ' + pesos(r.sal) + ')' : ' ✔') + '\n'; }); });
+    R.secs.forEach(sc => { t += '\n*' + sc.cat + '*\n'; sc.rows.forEach((r, i) => { t += (i + 1) + '. ' + r.nom + (r.par ? ' / ' + r.par : '') + ' — ' + r.e + (r.sal > 0 ? ' (debe ' + pesos(r.sal) + ')' : ' ✔') + (r.nt ? '\n   » ' + r.nt : '') + '\n'; }); });
     return t;
 }
 function reporteCSV(R) {
@@ -3259,7 +3273,7 @@ async function consultarFolio() {
     out.innerHTML = `<div class="font-bold">${esc(hallado.j || '')}</div>` + Object.keys(cs).map(c => {
         let k = cs[c], sal = Math.max(0, (k.m || 0) - (k.ab || 0)), col = k.e === 'C' ? 'text-green-700' : k.e === 'R' ? 'text-red-700' : k.e === 'L' ? 'text-blue-700' : 'text-yellow-800';
         let pago = !(k.m > 0) ? 'sin cuota' : sal <= 0 ? 'pagada ✔' : (k.ab > 0 ? 'abonado ' + pesos(k.ab) + ', falta ' + pesos(sal) : 'pago pendiente: ' + pesos(k.m));
-        return `<div class="border-t mt-1 pt-1"><b>${esc(k.n || c)}</b>: <b class="${col}">${esc(FOLIO_E[k.e] || 'Por revisar')}</b> · ${pago}</div>`;
+        return `<div class="border-t mt-1 pt-1"><b>${esc(k.n || c)}</b>: <b class="${col}">${esc(FOLIO_E[k.e] || 'Por revisar')}</b> · ${pago}${k.nt ? `<div class="text-gray-700 mt-0.5">💬 ${esc(k.nt)}</div>` : ''}</div>`;
     }).join('');
 }
 function insCambio() {
@@ -3299,12 +3313,15 @@ function htmlInscripciones(tid) {
                 if (M !== 'S' && (!f.par || !f.par.mutua)) par += htmlAsignar(tid, c, f, rows, k);
                 return `<tr class="border-b align-top"><td class="p-1 border" data-l="Jugador"><div class="font-bold">${esc(f.nom)}</div><div>${chip}</div>${pf.id && nivelTxt(perf.meta[pf.id]) ? `<div class="text-purple-800" title="Escalera · rankings · UTR">🌱 ${esc(nivelTxt(perf.meta[pf.id]))}</div>` : ''}${(M !== 'S' && pf.id && f.par && f.par.pid && perf.meta[f.par.pid] && parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T))) ? `<div class="text-amber-700">⚠ pareja con niveles distintos: ${esc(parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T)))}</div>` : ''}<div class="text-gray-500">📱 ${esc(f.r.tel || '')}${f.r.tutor ? ' · tutor: ' + esc(f.r.tutor) : ''}${edadDe(f.r.nac) !== '' && edadDe(f.r.nac) < 18 ? ' <b class="text-amber-700">menor</b>' : ''}</div></td>
                     <td class="p-1 border" data-l="Pareja">${par}</td>
-                    <td class="p-1 border" data-l="Estado de la solicitud"><select class="ins-e border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}">${Object.keys(ESTADOS_INS).map(v => opt(v, ESTADOS_INS[v], e)).join('')}</select></td>
+                    <td class="p-1 border" data-l="Estado de la solicitud"><select class="ins-e border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}">${Object.keys(ESTADOS_INS).map(v => opt(v, ESTADOS_INS[v], e)).join('')}</select>
+                    <textarea class="ins-nota w-full border rounded p-1 mt-1 text-[11px] ${(e === 'R' || e === 'L') ? (String(f.g.nota || '').trim() ? 'border-blue-400 bg-blue-50' : 'border-red-400 bg-red-50') : 'border-gray-200'}" rows="2" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="El jugador ve esta nota al consultar su folio y va en el mensaje de WhatsApp" placeholder="${e === 'R' ? 'Motivo del rechazo…' : e === 'L' ? 'Por qué está en lista de espera…' : 'Nota (opcional)'}">${esc(f.g.nota || '')}</textarea></td>
                     <td class="p-1 border" data-l="Cuota $"><input type="number" min="0" class="ins-m border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${m}"></td>
                     <td class="p-1 border" data-l="Pagado $"><input type="number" min="0" class="ins-ab border rounded p-0.5 w-20" data-t="${tid}" data-id="${f.id}" data-c="${c}" value="${ab || ''}"><button class="ins-pag ml-1 underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Marcar pagado completo">todo</button></td>
                     <td class="p-1 border" data-l="Método de pago"><select class="ins-mt border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">—</option>${['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map(v => opt(v, v, f.g.mt)).join('')}</select></td>
                     <td class="p-1 border" data-l="Pago"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? `<div class="text-red-700 font-bold">⚠ nombre repetido</div><div class="text-gray-600 text-[11px]">recibida ${fechaIns(f.r)} · folio ${folioDe(f.id)}</div><button class="ins-borrar rounded bg-red-600 text-white px-2 py-0.5 font-bold mt-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra esta solicitud completa; la otra con el mismo nombre no se toca">🗑 Borrar esta solicitud</button>` : ''}</td>
-                    <td class="p-1 border whitespace-nowrap" data-l="Acciones">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button> <button class="ins-del text-red-700" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar esta categoría de la inscripción">✕</button></td></tr>`;
+                    <td class="p-1 border whitespace-nowrap" data-l="Acciones">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button>
+                    <div class="mt-1 flex gap-2 items-center">${Object.keys(f.r.p || {}).length > 1 ? `<button class="ins-del text-red-700 text-[11px] underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar sólo esta categoría; el jugador sigue inscrito en las demás">✕ quitar categoría</button>` : ''}
+                    <button class="ins-borrar text-red-700 text-[11px] font-bold underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra al jugador de este torneo: todas sus categorías, su pareja queda libre y sale del cuadro">🗑 borrar jugador</button></div></td></tr>`;
             }).join('')}</tbody></table></div></div>`;
     });
     let nombresDL = Object.keys(perf.meta).map(i => `<option value="${esc(perf.meta[i].nombre)} · ${numTxt(parseInt(perf.meta[i].num) || 0)}">`).join('');
@@ -3413,17 +3430,23 @@ function updRegresar(tid, id, c, otraC) {
    que hay que repintar. */
 function regresarEnCuadros(nom, cPrestada, cReal) {
     let k = claveNom(nom), tocadas = {};
+    /* 1) fuera del cuadro de la categoría donde ya no juega */
     slotsConJugador(cPrestada, [nom]).forEach(sl => {
         let partes = String((db.jugadores[cPrestada] || [])[sl] || '').split('/').map(t => t.trim()).filter(t => t);
         let quedan = partes.filter(t => claveNom(t) !== k);
         db.jugadores[cPrestada][sl] = !quedan.length ? ''
-            : (catModo(cPrestada) === 'S' ? quedan[0] : quedan[0] + ' / SE BUSCA COMPAÑERO');
+            : (catModo(cPrestada) === 'S' ? quedan[0] : quedan[0] + ' / ' + SE_BUSCA);
+        /* casillero que quedó vacío: no debe conservar bajas ni congelados del anterior */
+        if (!quedan.length && db.bajas[cPrestada]) delete db.bajas[cPrestada][sl];
         tocadas[cPrestada] = 1;
     });
-    let b = db.bajas[cReal] || {};
-    slotsConJugador(cReal, [nom]).forEach(sl => {
-        if (b[sl] === 'cong' || b[sl] === 'congi') { delete b[sl]; tocadas[cReal] = 1; }
-    });
+    /* 2) descongelarlo en su categoría real */
+    if (cReal && cReal !== cPrestada) {
+        let b = db.bajas[cReal] || {};
+        slotsConJugador(cReal, [nom]).forEach(sl => {
+            if (b[sl] === 'cong' || b[sl] === 'congi') { delete b[sl]; tocadas[cReal] = 1; }
+        });
+    }
     return Object.keys(tocadas);
 }
 async function deshacerPareja(tid, id, c) {
@@ -3685,6 +3708,7 @@ function textoInsWA(tid, f) {
     else if (e === 'L') t += `quedaste en LISTA DE ESPERA en ${cat} del ${T.nombre}. Te avisamos si se libera un lugar.`;
     else if (e === 'R') t += `no fue posible aceptar tu inscripción en ${cat} del ${T.nombre}. Escríbenos si tienes dudas.`;
     else t += `recibimos tu solicitud para ${cat} del ${T.nombre}. Te confirmaremos pronto.`;
+    if ((e === 'R' || e === 'L') && String(f.g.nota || '').trim()) t += `\n\nMotivo: ${String(f.g.nota).trim()}`;
     return t;
 }
 document.addEventListener('change', async e => {
@@ -3697,8 +3721,11 @@ document.addEventListener('change', async e => {
             if (usados > cupo && confirm(`La categoría ya llegó al cupo (${cupo}). ¿Dejar a este jugador en lista de espera?`)) v = 'L';
         }
         if (v === 'C') _miCambio[tid + '|' + id + '|' + c] = Date.now();
-        await gestSet(tid, id, c, { e: v }); setTimeout(autoPasarPendientes, 50); return;
+        let cambios = cambiosEstado(tid, id, c, v);
+        if (!cambios) { t.value = gestDe(tid, id, c).e || 'S'; return; }
+        await gestSet(tid, id, c, cambios); setTimeout(autoPasarPendientes, 50); return;
     }
+    if (t.classList.contains('ins-nota')) { await gestSet(tid, id, c, { nota: String(t.value || '').trim() }); avisoFlotante('✍ Nota guardada'); return; }
     if (t.classList.contains('ins-m')) { await gestSet(tid, id, c, { m: t.value === '' ? null : parseFloat(t.value) }); return; }
     if (t.classList.contains('ins-ab')) { let v = t.value === '' ? null : parseFloat(t.value); await gestSet(tid, id, c, { ab: v, fp: v ? new Date().toISOString().slice(0, 10) : null }); return; }
     if (t.classList.contains('ins-mt')) { await gestSet(tid, id, c, { mt: t.value }); return; }
@@ -3712,11 +3739,31 @@ document.addEventListener('click', async e => {
     if (t.classList.contains('ins-despj')) { await deshacerPareja(tid, id, c); return; }
     if (t.classList.contains('ins-borrar')) {
         let r = (perf.ins[tid] || {})[id]; if (!r) return;
-        let cats = Object.keys(r.p || {}).length;
-        if (!confirm(`¿Borrar por completo la solicitud de "${r.nombre}"?\n\nRecibida: ${fechaIns(r)}\nFolio: ${folioDe(id)}\nCategorías: ${cats}\n\nSe quita de todas sus categorías y no se puede deshacer.\nLa otra solicitud con el mismo nombre NO se toca.`)) return;
+        let misCats = Object.keys(r.p || {});
+        /* A quién deja sin pareja y de qué cuadros hay que quitarlo */
+        let sueltos = [], libera = {};
+        misCats.forEach(cc => {
+            let rows = filasCat(tid, cc), f = rows.find(x => x.id === id); if (!f) return;
+            let B = f.g.pj ? rows.find(x => x.id === f.g.pj) : (f.par && f.par.row ? f.par.row : null);
+            if (B && B.id !== id) { libera[cc] = B.id; sueltos.push(B.nom + ' (' + catTitulo(cc) + ')'); }
+        });
+        if (!confirm(`¿Borrar a "${r.nombre}" de este torneo?\n\nRecibida: ${fechaIns(r)}\nFolio: ${folioDe(id)}\nCategorías: ${misCats.length}\n\nSe quita de todas sus categorías, sale de los cuadros y no se puede deshacer.`
+            + (sueltos.length ? `\n\nQueda sin pareja: ${sueltos.join(', ')} (vuelve a la lista de quienes buscan compañero).` : '')
+            + `\nOtra solicitud con el mismo nombre NO se toca.`)) return;
+        let up = { ['inscripciones/' + tid + '/' + id]: null, ['gest/' + tid + '/' + id]: null };
+        Object.keys(libera).forEach(cc => Object.assign(up, updSoltar(tid, cc, [libera[cc]])));
         try {
-            await nube.api.update(nube.api.ref(nube.rtdb), { ['inscripciones/' + tid + '/' + id]: null, ['gest/' + tid + '/' + id]: null });
-            avisoFlotante('🗑 Solicitud borrada: ' + r.nombre);
+            await nube.api.update(nube.api.ref(nube.rtdb), up);
+            /* Sacarlo de los cuadros en el acto, sin esperar a «Pasar confirmados» */
+            if (tid === db.activo) {
+                let tocadas = {};
+                misCats.forEach(cc => { if (db.jugadores[cc]) regresarEnCuadros(r.nombre, cc, '').forEach(x => tocadas[x] = 1); });
+                if (Object.keys(tocadas).length) {
+                    saveDB();
+                    Object.keys(tocadas).forEach(cc => { try { buildCategoriasDOM(cc); updateStandings(cc); } catch (e2) {} });
+                }
+            }
+            avisoFlotante('🗑 ' + r.nombre + ' borrado del torneo' + (sueltos.length ? ' · su pareja quedó libre' : ''));
         } catch (x) { alert('No se pudo borrar: ' + x.message); }
         return;
     }
@@ -3748,7 +3795,9 @@ document.addEventListener('click', async e => {
         let T = db.torneos[tid], v = 'C', cupo = parseInt(T.cupo) || 0;
         if (cupo) { let rows = filasCat(tid, c), conf = rows.filter(f => f.g.e === 'C' && f.id !== id).length, M = modPrueba(T.cats[c]), usados = M === 'S' ? conf : Math.ceil((conf + 1) / 2); if (usados > cupo && confirm(`La categoría ya llegó al cupo (${cupo}). ¿Dejar a este jugador en lista de espera?`)) v = 'L'; }
         if (v === 'C') _miCambio[tid + '|' + id + '|' + c] = Date.now();
-        await gestSet(tid, id, c, { e: v }); setTimeout(autoPasarPendientes, 50); return;
+        let cambios = cambiosEstado(tid, id, c, v);
+        if (!cambios) return;
+        await gestSet(tid, id, c, cambios); setTimeout(autoPasarPendientes, 50); return;
     }
     if (t.classList.contains('ins-rep')) { abrirReporteIns(tid); return; }
     if (t.classList.contains('ins-rec')) { let r = reciboDePago(tid, id); if (r) abrirRecibo(r, r.tel); return; }
