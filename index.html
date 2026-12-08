@@ -305,7 +305,8 @@ function initDB() {
         torneos: {},   // calendario: id -> datos del torneo
         activo: '',    // id del torneo en operación (al que pertenecen inscripciones y marcadores)
         archivo: {},   // inscripciones y marcadores guardados de los torneos que no están en operación
-        aclarar: [] }; // casos por aclarar: renglones quitados del cuadro que tenían marcadores u horarios
+        aclarar: [],   // casos por aclarar: renglones quitados del cuadro que tenían marcadores u horarios
+        respaldos: [] }; // copias de las categorías antes de limpiar o borrar, para poder restaurar
     categorias.forEach(c => {
         base.jugadores[c] = Array(MAX_PLAYERS).fill('');
         base.scores[c] = {};     // 'P_slotA_slotB' (grupos) y 'O1'..'F' (fase final)
@@ -519,7 +520,7 @@ function toRemote(d) {
     });
     pub.archivo = {}; let adat = {};
     Object.keys(d.archivo || {}).forEach(id => { let a = d.archivo[id]; if (a && a.pub) { pub.archivo[id] = a.pub; if (a.datos) adat[id] = a.datos; } });
-    return { publico: pub, privado: { datos: d.datos, lada: d.ajustes.lada, archivoDatos: adat, aclarar: (d.aclarar && d.aclarar.length) ? d.aclarar : null } };
+    return { publico: pub, privado: { datos: d.datos, lada: d.ajustes.lada, archivoDatos: adat, aclarar: (d.aclarar && d.aclarar.length) ? d.aclarar : null, respaldos: (d.respaldos && d.respaldos.length) ? d.respaldos : null } };
 }
 function flatten(o, pre, out) {
     Object.keys(o).forEach(k => {
@@ -568,9 +569,9 @@ function fromRemote(pub, priv) {
     d.prog.dias = copia(obj(pg.dias));
     d.torneos = copia(obj(pub.torneos));
     d.activo = pub.activo ? String(pub.activo) : '';
-    let acl = priv.aclarar;
-    d.aclarar = Array.isArray(acl) ? copia(acl) : (acl && typeof acl === 'object' ? Object.keys(acl).map(k => copia(acl[k])) : []);
-    d.aclarar = d.aclarar.filter(x => x && typeof x === 'object');
+    const lista = v => (Array.isArray(v) ? copia(v) : (v && typeof v === 'object' ? Object.keys(v).map(k => copia(v[k])) : [])).filter(x => x && typeof x === 'object');
+    d.aclarar = lista(priv.aclarar);
+    d.respaldos = lista(priv.respaldos).map(x => { x.cats = (x.cats && typeof x.cats === 'object') ? x.cats : {}; return x; });
     let ap = obj(pub.archivo), ad = obj(priv.archivoDatos), al = obj(priv.archivo);
     Object.keys(al).forEach(id => { if (al[id] && al[id].pub && !ap[id]) d.archivo[id] = copia(al[id]); });   // compatibilidad con la versión anterior
     Object.keys(ap).forEach(id => { if (!Object.keys(flatten(obj(ap[id]), '', {})).length) return; d.archivo[id] = { pub: copia(ap[id]), datos: copia(obj(ad[id])) }; });
@@ -3146,20 +3147,35 @@ function espejoIns() {
         });
     }, 2500);
 }
+/* Respaldos de los cuadros, para restaurar o bajar a un archivo */
+function htmlRespaldos(tid) {
+    let L = (db.respaldos || []).filter(x => x && x.cats);
+    if (!L.length) return '';
+    return `<div class="border-l-4 border-slate-400 bg-slate-50 rounded p-2 mb-2 text-xs">
+        <div class="font-bold text-slate-700 mb-1">💾 Respaldos de los cuadros (${L.length}) <span class="font-normal text-gray-500">— por si hay que volver atrás</span></div>
+        ${L.map((x, i) => `<div class="border-t border-slate-200 pt-1 mt-1 flex flex-wrap items-center gap-2">
+            <div class="flex-1 min-w-[180px]"><b>${esc(new Date(x.ts || 0).toLocaleString('es-MX'))}</b>
+                <span class="text-gray-600">· ${esc(x.motivo || '')}</span>
+                <div class="text-gray-500">${Object.keys(x.cats).map(c => esc(catTitulo(c)) + ' (' + ((x.cats[c] || {}).n || 0) + ')').join(' · ')}</div></div>
+            <button class="resp-ver rounded bg-slate-200 px-2 py-0.5 font-bold" data-t="${tid}" data-i="${i}" title="Ver qué tenía cada casillero">👁 ver</button>
+            <button class="resp-baja rounded bg-slate-200 px-2 py-0.5 font-bold" data-t="${tid}" data-i="${i}" title="Bajar el respaldo a un archivo">⬇ archivo</button>
+            <button class="resp-rest rounded bg-amber-500 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-i="${i}" title="Devolver las categorías tal como estaban">↩ restaurar</button></div>`).join('')}
+    </div>`;
+}
 /* Lista de casos por aclarar: renglones que salieron del cuadro aunque tenían
    marcadores u horarios capturados. */
-function htmlAclarar() {
+function htmlAclarar(tid) {
     let L = (db.aclarar || []).filter(x => x && x.nom);
     if (!L.length) return '';
     return `<div class="border-l-4 border-amber-500 bg-amber-50 rounded p-2 mb-2 text-xs">
         <div class="font-bold text-amber-900 mb-1">⚠ Casos por aclarar (${L.length})
-            <button class="acl-todo ml-2 underline font-normal">marcar todos como aclarados</button></div>
+            <button class="acl-todo ml-2 underline font-normal" data-t="${tid}">marcar todos como aclarados</button></div>
         ${L.map((x, i) => `<div class="border-t border-amber-200 pt-1 mt-1 flex items-start gap-2">
             <div class="flex-1"><b>${esc(x.nom)}</b> · ${esc(catTitulo(x.cat) || x.cat || '')}
                 <span class="text-gray-600">— ${esc(x.motivo || '')}</span>
                 ${(x.det || []).length ? `<div class="text-gray-700">${(x.det || []).map(d => esc(d)).join(' · ')}</div>` : ''}
                 <div class="text-gray-500">${esc(new Date(x.ts || 0).toLocaleString('es-MX'))}</div></div>
-            <button class="acl-ok rounded bg-amber-200 px-2 py-0.5 font-bold" data-i="${i}" title="Ya lo revisé: quitar de la lista">✔</button></div>`).join('')}
+            <button class="acl-ok rounded bg-amber-200 px-2 py-0.5 font-bold" data-t="${tid}" data-i="${i}" title="Ya lo revisé: quitar de la lista">✔</button></div>`).join('')}
     </div>`;
 }
 function htmlResumenIns(tid, todas, cats, T) {
@@ -3353,7 +3369,8 @@ function htmlInscripciones(tid) {
             <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-gray-200" data-acc="cerrarins">Cerrar panel</button></div></div>
         <div class="text-xs text-gray-600 mb-2">Estado: <b>${esc(T.estado || '')}</b>${cierreVencido(T) ? ' · <b class="text-red-700">la fecha de cierre ya pasó (el formulario público ya no recibe inscripciones)</b>' : ''} · Cuota: <b>${esc(cuotaTxt(T) || 'sin definir (captúrala en Editar → Cooperación)')}</b>${/pareja/i.test(T.coopNota || '') ? ' (por pareja: se divide entre los dos jugadores)' : ''} · ${nIns} solicitud(es)</div>
         ${htmlResumenIns(tid, todas, cats, T)}
-        ${htmlAclarar()}
+        ${htmlAclarar(tid)}
+        ${htmlRespaldos(tid)}
         <div class="flex flex-wrap gap-3 items-center p-2 rounded bg-blue-50 text-sm mb-2"><span>Confirmados: cuota <b>${pesos(total.esp)}</b> · cobrado <b class="text-green-700">${pesos(total.cob)}</b> · por cobrar <b class="text-red-700">${pesos(Math.max(0, total.esp - total.cob))}</b></span>
             <button class="tor-btn ml-auto px-3 py-1 rounded text-xs font-bold bg-green-600 text-white" data-acc="pasar" data-id="${tid}" title="Pone a los confirmados en las categorías del torneo en operación">Pasar confirmados a las categorías</button>
             <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-amber-500 text-white" data-acc="limpiarcuadros" data-id="${tid}" title="Quita del cuadro a quien ya no está inscrito en esa categoría (cambios de categoría, solicitudes borradas, nombres de prueba)">🧹 Limpiar cuadros</button>
@@ -3479,14 +3496,65 @@ function anotarAclarar(cat, nom, motivo, perdidos) {
     db.aclarar.unshift({ ts: Date.now(), cat, nom, motivo, det: (perdidos || []).slice(0, 8) });
     db.aclarar = db.aclarar.slice(0, 60);
 }
+const RESP_CAMPOS = ['jugadores', 'scores', 'horario', 'datos', 'vinc', 'bajas', 'siembra', 'layout', 'manual', 'sembrado', 'config'];
+const RESP_MAX = 6;
+/* Copia de seguridad de unas categorías antes de limpiarlas o borrar renglones.
+   Se guarda en la parte privada (sólo administradores) y se puede restaurar o bajar. */
+function respaldarCats(cats, motivo, forzar) {
+    cats = (cats || []).filter((c, i, a) => c && a.indexOf(c) === i && db.jugadores[c]);
+    if (!cats.length) return null;
+    let snap = { ts: Date.now(), motivo: motivo || 'cambio en los cuadros', torneo: db.ajustes.torneo || '', cats: {} };
+    cats.forEach(c => {
+        let o = {};
+        RESP_CAMPOS.forEach(k => { let v = db[k] && db[k][c]; o[k] = (v === undefined || v === null) ? null : JSON.parse(JSON.stringify(v)); });
+        o.n = (db.jugadores[c] || []).filter(x => x).length;
+        snap.cats[c] = o;
+    });
+    db.respaldos = db.respaldos || [];
+    /* si acabamos de respaldar lo mismo (varios casilleros de un tirón), no repetirlo */
+    let ult = db.respaldos[0];
+    if (!forzar && ult && Date.now() - (ult.ts || 0) < 60000 && cats.every(c => ult.cats && ult.cats[c])) return ult;
+    db.respaldos.unshift(snap);
+    db.respaldos = db.respaldos.slice(0, RESP_MAX);
+    return snap;
+}
+function restaurarRespaldo(i) {
+    let R = (db.respaldos || [])[i]; if (!R) return;
+    let cats = Object.keys(R.cats || {});
+    if (!confirm('¿Restaurar el respaldo de ' + new Date(R.ts).toLocaleString('es-MX') + '?\n\nMotivo: ' + (R.motivo || '')
+        + '\nCategorías: ' + cats.map(c => catTitulo(c)).join(', ')
+        + '\n\nSe devuelven los nombres, marcadores, horarios, datos y siembra tal como estaban.\nLo capturado después en esas categorías se pierde.')) return;
+    /* antes de restaurar, un respaldo de cómo está ahora, para poder volver */
+    respaldarCats(cats, 'antes de restaurar el respaldo de ' + new Date(R.ts).toLocaleString('es-MX'), true);
+    cats.forEach(c => {
+        let o = R.cats[c] || {};
+        RESP_CAMPOS.forEach(k => {
+            if (o[k] === undefined || !db[k]) return;
+            db[k][c] = (o[k] === null) ? (k === 'jugadores' ? Array(MAX_PLAYERS).fill('') : (k === 'siembra' || k === 'layout' || k === 'sembrado' ? null : {})) : JSON.parse(JSON.stringify(o[k]));
+        });
+        normJugArr(c);
+    });
+    saveDB(); pintarTabs(); renderTorneos();
+    avisoFlotante('↩ Respaldo restaurado: ' + cats.map(c => catTitulo(c)).join(', '));
+}
+function normJugArr(c) { if (!Array.isArray(db.jugadores[c])) db.jugadores[c] = Array(MAX_PLAYERS).fill(''); while (db.jugadores[c].length < MAX_PLAYERS) db.jugadores[c].push(''); }
+function bajarRespaldo(i) {
+    let R = (db.respaldos || [])[i]; if (!R) return;
+    let a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(R, null, 1)], { type: 'application/json' }));
+    a.download = 'respaldo-cuadros-' + new Date(R.ts).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+}
 /* «SE BUSCA COMPAÑERO» no es un jugador: es el hueco de la pareja */
 function esHueco(t) { return !String(t || '').trim() || /se busca/i.test(t); }
 /* Saca a un jugador del cuadro de una categoría. Si en el casillero no queda ningún
    jugador de verdad, el casillero se borra entero (desaparece de la tabla) en vez de
    quedar con huecos. Devuelve true si hubo algo que cambiar. */
 function quitarNombreDeCuadro(nom, cat, motivo) {
-    let k = claveNom(nom), toco = false;
-    slotsConJugador(cat, [nom]).forEach(sl => {
+    let k = claveNom(nom), toco = false, slots = slotsConJugador(cat, [nom]);
+    if (!slots.length) return false;
+    respaldarCats([cat], 'salió del cuadro: ' + nom);   /* copia de seguridad antes de tocar nada */
+    slots.forEach(sl => {
         let partes = String((db.jugadores[cat] || [])[sl] || '').split('/').map(t => t.trim()).filter(t => t);
         let dobles = partes.length > 1;
         let quedan = partes.filter(t => !esHueco(t) && claveNom(t) !== k);
@@ -3700,6 +3768,7 @@ function limpiarCuadros(tid) {
     if (!confirm('Estos renglones del cuadro ya no corresponden a ninguna inscripción del torneo:\n\n' + lista
         + '\n\n¿Quitarlos?\n\nOJO: si escribiste algún nombre directo en «Registro de Jugadores», sin inscripción, también se quita.'
         + '\nSi la categoría ya tiene partidos jugados, el cuadro se reacomoda.')) return;
+    respaldarCats(quitar.map(q => q.c), '🧹 Limpiar cuadros (' + quitar.length + ' renglón/es)', true);
     quitar.forEach(q => {
         let perdidos = limpiarSlot(q.c, q.i);
         if (perdidos.length && !q.vacio) anotarAclarar(q.c, String(q.txt).replace(/\s*\/\s*SE BUSCA[^/]*/ig, '').trim() || q.txt, 'se quitó del cuadro y tenía partidos', perdidos);
@@ -3879,6 +3948,18 @@ document.addEventListener('click', async e => {
             }
             avisoFlotante('🗑 ' + r.nombre + ' borrado del torneo' + (sueltos.length ? ' · su pareja quedó libre' : ''));
         } catch (x) { alert('No se pudo borrar: ' + x.message); }
+        return;
+    }
+    if (t.classList.contains('resp-rest')) { restaurarRespaldo(parseInt(t.dataset.i)); return; }
+    if (t.classList.contains('resp-baja')) { bajarRespaldo(parseInt(t.dataset.i)); return; }
+    if (t.classList.contains('resp-ver')) {
+        let R = (db.respaldos || [])[parseInt(t.dataset.i)]; if (!R) return;
+        let txt = Object.keys(R.cats).map(c => {
+            let o = R.cats[c] || {}, js = (o.jugadores || []).map((n, i) => n ? (i + 1) + '. ' + n : '').filter(x => x);
+            let ms = Object.keys(o.scores || {}).filter(k2 => o.scores[k2]).length;
+            return catTitulo(c) + ' (' + js.length + ' renglón/es, ' + ms + ' marcador/es)\n' + js.join('\n');
+        }).join('\n\n');
+        alert('Respaldo del ' + new Date(R.ts).toLocaleString('es-MX') + '\nMotivo: ' + (R.motivo || '') + '\n\n' + txt);
         return;
     }
     if (t.classList.contains('acl-ok')) {
