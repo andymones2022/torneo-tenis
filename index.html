@@ -3340,9 +3340,9 @@ function htmlInscripciones(tid) {
                     <td class="p-1 border" data-l="Método de pago"><select class="ins-mt border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">—</option>${['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map(v => opt(v, v, f.g.mt)).join('')}</select></td>
                     <td class="p-1 border" data-l="Pago"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? `<div class="text-red-700 font-bold">⚠ nombre repetido</div><div class="text-gray-600 text-[11px]">recibida ${fechaIns(f.r)} · folio ${folioDe(f.id)}</div><button class="ins-borrar rounded bg-red-600 text-white px-2 py-0.5 font-bold mt-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra esta solicitud completa; la otra con el mismo nombre no se toca">🗑 Borrar esta solicitud</button>` : ''}</td>
                     <td class="p-1 border whitespace-nowrap" data-l="Acciones">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button>
-                    <div class="mt-1 flex gap-2 items-center">${Object.keys(f.r.p || {}).length > 1 ? `<button class="ins-del text-red-700 text-[11px] underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar sólo esta categoría; el jugador sigue inscrito en las demás">✕ quitar categoría</button>` : ''}
-                    <button class="ins-borrar text-red-700 text-[11px] font-bold underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra al jugador de este torneo: todas sus categorías, su pareja queda libre y sale del cuadro">🗑 borrar jugador</button>
-                    ${(() => { let oc = catRealCongelada(tid, f.id, c); return oc ? `<button class="ins-volver rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Sale de esta categoría y se descongela en la suya">↩ regresar a ${esc(catTitulo(oc))}</button>` : ''; })()}</div></td></tr>`;
+                    <div class="mt-1 flex flex-wrap gap-2 items-center">${(() => { let oc = catRealCongelada(tid, f.id, c); return oc ? `<button class="ins-volver rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Sale de esta categoría y se descongela en la suya">↩ regresar a ${esc(catTitulo(oc))}</button>` : ''; })()}
+                    ${Object.keys(f.r.p || {}).length > 1 ? `<button class="ins-del text-red-700 text-[11px] underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar sólo esta categoría; el jugador sigue inscrito en las demás">✕ quitar categoría</button>` : ''}
+                    <button class="ins-borrar text-red-700 text-[11px] font-bold underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra al jugador de este torneo: todas sus categorías, su pareja queda libre y sale del cuadro">🗑 borrar jugador</button></div></td></tr>`;
             }).join('')}</tbody></table></div></div>`;
     });
     let nombresDL = Object.keys(perf.meta).map(i => `<option value="${esc(perf.meta[i].nombre)} · ${numTxt(parseInt(perf.meta[i].num) || 0)}">`).join('');
@@ -3479,19 +3479,29 @@ function anotarAclarar(cat, nom, motivo, perdidos) {
     db.aclarar.unshift({ ts: Date.now(), cat, nom, motivo, det: (perdidos || []).slice(0, 8) });
     db.aclarar = db.aclarar.slice(0, 60);
 }
-function regresarEnCuadros(nom, cPrestada, cReal) {
-    let k = claveNom(nom), tocadas = {};
-    /* 1) fuera del cuadro de la categoría donde ya no juega */
-    slotsConJugador(cPrestada, [nom]).forEach(sl => {
-        let partes = String((db.jugadores[cPrestada] || [])[sl] || '').split('/').map(t => t.trim()).filter(t => t);
-        let quedan = partes.filter(t => claveNom(t) !== k);
+/* «SE BUSCA COMPAÑERO» no es un jugador: es el hueco de la pareja */
+function esHueco(t) { return !String(t || '').trim() || /se busca/i.test(t); }
+/* Saca a un jugador del cuadro de una categoría. Si en el casillero no queda ningún
+   jugador de verdad, el casillero se borra entero (desaparece de la tabla) en vez de
+   quedar con huecos. Devuelve true si hubo algo que cambiar. */
+function quitarNombreDeCuadro(nom, cat, motivo) {
+    let k = claveNom(nom), toco = false;
+    slotsConJugador(cat, [nom]).forEach(sl => {
+        let partes = String((db.jugadores[cat] || [])[sl] || '').split('/').map(t => t.trim()).filter(t => t);
+        let dobles = partes.length > 1;
+        let quedan = partes.filter(t => !esHueco(t) && claveNom(t) !== k);
         if (!quedan.length) {
-            /* nadie queda en el casillero: se borra entero para que desaparezca de la tabla */
-            let perdidos = limpiarSlot(cPrestada, sl);
-            if (perdidos.length) anotarAclarar(cPrestada, nom, 'salió de la lista de inscritos y tenía partidos', perdidos);
-        } else db.jugadores[cPrestada][sl] = quedan[0] + (partes.length > 1 ? ' / ' + SE_BUSCA : '');   /* el casillero era de dobles si traía dos nombres */
-        tocadas[cPrestada] = 1;
+            let perdidos = limpiarSlot(cat, sl);
+            if (perdidos.length) anotarAclarar(cat, nom, motivo || 'salió de la lista de inscritos y tenía partidos', perdidos);
+        } else db.jugadores[cat][sl] = quedan.slice(0, 2).join(' / ') + ((dobles && quedan.length < 2) ? ' / ' + SE_BUSCA : '');
+        toco = true;
     });
+    return toco;
+}
+function regresarEnCuadros(nom, cPrestada, cReal) {
+    let tocadas = {};
+    /* 1) fuera del cuadro de la categoría donde ya no juega */
+    if (quitarNombreDeCuadro(nom, cPrestada)) tocadas[cPrestada] = 1;
     /* 2) descongelarlo en su categoría real */
     if (cReal && cReal !== cPrestada) {
         let b = db.bajas[cReal] || {};
@@ -3679,17 +3689,21 @@ function limpiarCuadros(tid) {
         });
         (db.jugadores[c] || []).forEach((x, i) => {
             if (!x) return;
-            let partes = String(x).split('/').map(t => claveNom(t)).filter(t => t && !/se busca/i.test(t));
-            if (!partes.length || partes.some(t => vivos.has(t))) return;
-            quitar.push({ c, i, txt: x });
+            let partes = String(x).split('/').map(t => t.trim()).filter(t => !esHueco(t)).map(t => claveNom(t));
+            if (partes.some(t => vivos.has(t))) return;
+            /* sin nadie de verdad (p. ej. «SE BUSCA / SE BUSCA») o con nadie inscrito: fuera */
+            quitar.push({ c, i, txt: x, vacio: !partes.length });
         });
     });
     if (!quitar.length) { alert('Los cuadros están al día: no hay nadie que sobre.'); return; }
-    let lista = quitar.map(q => '· ' + catTitulo(q.c) + ':  ' + q.txt).join('\n');
+    let lista = quitar.map(q => '· ' + catTitulo(q.c) + ':  ' + q.txt + (q.vacio ? '   (casillero sin jugadores)' : '')).join('\n');
     if (!confirm('Estos renglones del cuadro ya no corresponden a ninguna inscripción del torneo:\n\n' + lista
         + '\n\n¿Quitarlos?\n\nOJO: si escribiste algún nombre directo en «Registro de Jugadores», sin inscripción, también se quita.'
         + '\nSi la categoría ya tiene partidos jugados, el cuadro se reacomoda.')) return;
-    quitar.forEach(q => { db.jugadores[q.c][q.i] = ''; if (db.vinc[q.c]) delete db.vinc[q.c][q.i]; });
+    quitar.forEach(q => {
+        let perdidos = limpiarSlot(q.c, q.i);
+        if (perdidos.length && !q.vacio) anotarAclarar(q.c, String(q.txt).replace(/\s*\/\s*SE BUSCA[^/]*/ig, '').trim() || q.txt, 'se quitó del cuadro y tenía partidos', perdidos);
+    });
     saveDB(); pintarTabs(); renderTorneos();
     avisoFlotante('🧹 ' + quitar.length + ' renglón(es) quitados del cuadro');
 }
