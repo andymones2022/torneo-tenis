@@ -304,7 +304,8 @@ function initDB() {
         prog: { canchas: 'Cancha 1\nCancha 2', f1: '', f2: '', ini: '08:00', fin: '20:00', dur: 90, desc: 0, cats: {}, dias: {} }, ajustes: { torneo: '', lada: '52' },
         torneos: {},   // calendario: id -> datos del torneo
         activo: '',    // id del torneo en operación (al que pertenecen inscripciones y marcadores)
-        archivo: {} }; // inscripciones y marcadores guardados de los torneos que no están en operación
+        archivo: {},   // inscripciones y marcadores guardados de los torneos que no están en operación
+        aclarar: [] }; // casos por aclarar: renglones quitados del cuadro que tenían marcadores u horarios
     categorias.forEach(c => {
         base.jugadores[c] = Array(MAX_PLAYERS).fill('');
         base.scores[c] = {};     // 'P_slotA_slotB' (grupos) y 'O1'..'F' (fase final)
@@ -518,7 +519,7 @@ function toRemote(d) {
     });
     pub.archivo = {}; let adat = {};
     Object.keys(d.archivo || {}).forEach(id => { let a = d.archivo[id]; if (a && a.pub) { pub.archivo[id] = a.pub; if (a.datos) adat[id] = a.datos; } });
-    return { publico: pub, privado: { datos: d.datos, lada: d.ajustes.lada, archivoDatos: adat } };
+    return { publico: pub, privado: { datos: d.datos, lada: d.ajustes.lada, archivoDatos: adat, aclarar: (d.aclarar && d.aclarar.length) ? d.aclarar : null } };
 }
 function flatten(o, pre, out) {
     Object.keys(o).forEach(k => {
@@ -567,6 +568,9 @@ function fromRemote(pub, priv) {
     d.prog.dias = copia(obj(pg.dias));
     d.torneos = copia(obj(pub.torneos));
     d.activo = pub.activo ? String(pub.activo) : '';
+    let acl = priv.aclarar;
+    d.aclarar = Array.isArray(acl) ? copia(acl) : (acl && typeof acl === 'object' ? Object.keys(acl).map(k => copia(acl[k])) : []);
+    d.aclarar = d.aclarar.filter(x => x && typeof x === 'object');
     let ap = obj(pub.archivo), ad = obj(priv.archivoDatos), al = obj(priv.archivo);
     Object.keys(al).forEach(id => { if (al[id] && al[id].pub && !ap[id]) d.archivo[id] = copia(al[id]); });   // compatibilidad con la versión anterior
     Object.keys(ap).forEach(id => { if (!Object.keys(flatten(obj(ap[id]), '', {})).length) return; d.archivo[id] = { pub: copia(ap[id]), datos: copia(obj(ad[id])) }; });
@@ -3142,6 +3146,22 @@ function espejoIns() {
         });
     }, 2500);
 }
+/* Lista de casos por aclarar: renglones que salieron del cuadro aunque tenían
+   marcadores u horarios capturados. */
+function htmlAclarar() {
+    let L = (db.aclarar || []).filter(x => x && x.nom);
+    if (!L.length) return '';
+    return `<div class="border-l-4 border-amber-500 bg-amber-50 rounded p-2 mb-2 text-xs">
+        <div class="font-bold text-amber-900 mb-1">⚠ Casos por aclarar (${L.length})
+            <button class="acl-todo ml-2 underline font-normal">marcar todos como aclarados</button></div>
+        ${L.map((x, i) => `<div class="border-t border-amber-200 pt-1 mt-1 flex items-start gap-2">
+            <div class="flex-1"><b>${esc(x.nom)}</b> · ${esc(catTitulo(x.cat) || x.cat || '')}
+                <span class="text-gray-600">— ${esc(x.motivo || '')}</span>
+                ${(x.det || []).length ? `<div class="text-gray-700">${(x.det || []).map(d => esc(d)).join(' · ')}</div>` : ''}
+                <div class="text-gray-500">${esc(new Date(x.ts || 0).toLocaleString('es-MX'))}</div></div>
+            <button class="acl-ok rounded bg-amber-200 px-2 py-0.5 font-bold" data-i="${i}" title="Ya lo revisé: quitar de la lista">✔</button></div>`).join('')}
+    </div>`;
+}
 function htmlResumenIns(tid, todas, cats, T) {
     let n = { S: 0, C: 0, L: 0, R: 0 }, pagados = 0, parc = 0, deben = 0, filas = [];
     todas.forEach(x => Object.keys(x.r.p || {}).forEach(c => {
@@ -3321,7 +3341,8 @@ function htmlInscripciones(tid) {
                     <td class="p-1 border" data-l="Pago"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? `<div class="text-red-700 font-bold">⚠ nombre repetido</div><div class="text-gray-600 text-[11px]">recibida ${fechaIns(f.r)} · folio ${folioDe(f.id)}</div><button class="ins-borrar rounded bg-red-600 text-white px-2 py-0.5 font-bold mt-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra esta solicitud completa; la otra con el mismo nombre no se toca">🗑 Borrar esta solicitud</button>` : ''}</td>
                     <td class="p-1 border whitespace-nowrap" data-l="Acciones">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button>
                     <div class="mt-1 flex gap-2 items-center">${Object.keys(f.r.p || {}).length > 1 ? `<button class="ins-del text-red-700 text-[11px] underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar sólo esta categoría; el jugador sigue inscrito en las demás">✕ quitar categoría</button>` : ''}
-                    <button class="ins-borrar text-red-700 text-[11px] font-bold underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra al jugador de este torneo: todas sus categorías, su pareja queda libre y sale del cuadro">🗑 borrar jugador</button></div></td></tr>`;
+                    <button class="ins-borrar text-red-700 text-[11px] font-bold underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra al jugador de este torneo: todas sus categorías, su pareja queda libre y sale del cuadro">🗑 borrar jugador</button>
+                    ${(() => { let oc = catRealCongelada(tid, f.id, c); return oc ? `<button class="ins-volver rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Sale de esta categoría y se descongela en la suya">↩ regresar a ${esc(catTitulo(oc))}</button>` : ''; })()}</div></td></tr>`;
             }).join('')}</tbody></table></div></div>`;
     });
     let nombresDL = Object.keys(perf.meta).map(i => `<option value="${esc(perf.meta[i].nombre)} · ${numTxt(parseInt(perf.meta[i].num) || 0)}">`).join('');
@@ -3332,6 +3353,7 @@ function htmlInscripciones(tid) {
             <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-gray-200" data-acc="cerrarins">Cerrar panel</button></div></div>
         <div class="text-xs text-gray-600 mb-2">Estado: <b>${esc(T.estado || '')}</b>${cierreVencido(T) ? ' · <b class="text-red-700">la fecha de cierre ya pasó (el formulario público ya no recibe inscripciones)</b>' : ''} · Cuota: <b>${esc(cuotaTxt(T) || 'sin definir (captúrala en Editar → Cooperación)')}</b>${/pareja/i.test(T.coopNota || '') ? ' (por pareja: se divide entre los dos jugadores)' : ''} · ${nIns} solicitud(es)</div>
         ${htmlResumenIns(tid, todas, cats, T)}
+        ${htmlAclarar()}
         <div class="flex flex-wrap gap-3 items-center p-2 rounded bg-blue-50 text-sm mb-2"><span>Confirmados: cuota <b>${pesos(total.esp)}</b> · cobrado <b class="text-green-700">${pesos(total.cob)}</b> · por cobrar <b class="text-red-700">${pesos(Math.max(0, total.esp - total.cob))}</b></span>
             <button class="tor-btn ml-auto px-3 py-1 rounded text-xs font-bold bg-green-600 text-white" data-acc="pasar" data-id="${tid}" title="Pone a los confirmados en las categorías del torneo en operación">Pasar confirmados a las categorías</button>
             <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-amber-500 text-white" data-acc="limpiarcuadros" data-id="${tid}" title="Quita del cuadro a quien ya no está inscrito en esa categoría (cambios de categoría, solicitudes borradas, nombres de prueba)">🧹 Limpiar cuadros</button>
@@ -3428,16 +3450,46 @@ function updRegresar(tid, id, c, otraC) {
 /* Lo saca del cuadro de la categoría prestada y le quita el congelado en la suya, aquí
    mismo, sin depender de que alguien pulse «Pasar confirmados». Devuelve las categorías
    que hay que repintar. */
+/* Deja el casillero completamente vacío: nombre, datos, vínculo, siembra, bajas y los
+   partidos de grupo donde aparecía. Devuelve los marcadores u horarios que se borraron. */
+function limpiarSlot(c, sl) {
+    let perdidos = [], sl2 = String(sl);
+    const tocaSlot = k => /^P_/.test(k) && k.split('_').slice(1).indexOf(sl2) >= 0;
+    Object.keys(db.scores[c] || {}).forEach(k => {
+        if (!tocaSlot(k)) return;
+        if (db.scores[c][k]) perdidos.push('marcador ' + db.scores[c][k]);
+        delete db.scores[c][k];
+    });
+    Object.keys(db.horario[c] || {}).forEach(k => {
+        if (!tocaSlot(k)) return;
+        let h = db.horario[c][k];
+        if (h && (h.d || h.h)) perdidos.push('juego programado ' + [h.d, h.h, h.c].filter(x => x).join(' '));
+        delete db.horario[c][k];
+    });
+    if (db.jugadores[c]) db.jugadores[c][sl] = '';
+    if (db.vinc[c]) delete db.vinc[c][sl];
+    if (db.datos[c]) delete db.datos[c][sl];
+    if (db.bajas[c]) delete db.bajas[c][sl];
+    if (db.siembra && Array.isArray(db.siembra[c])) db.siembra[c] = db.siembra[c].filter(x => String(x) !== sl2);
+    return perdidos;
+}
+/* Guarda un caso por aclarar (se quedó sin lugar en el cuadro pero tenía algo capturado) */
+function anotarAclarar(cat, nom, motivo, perdidos) {
+    db.aclarar = db.aclarar || [];
+    db.aclarar.unshift({ ts: Date.now(), cat, nom, motivo, det: (perdidos || []).slice(0, 8) });
+    db.aclarar = db.aclarar.slice(0, 60);
+}
 function regresarEnCuadros(nom, cPrestada, cReal) {
     let k = claveNom(nom), tocadas = {};
     /* 1) fuera del cuadro de la categoría donde ya no juega */
     slotsConJugador(cPrestada, [nom]).forEach(sl => {
         let partes = String((db.jugadores[cPrestada] || [])[sl] || '').split('/').map(t => t.trim()).filter(t => t);
         let quedan = partes.filter(t => claveNom(t) !== k);
-        db.jugadores[cPrestada][sl] = !quedan.length ? ''
-            : (catModo(cPrestada) === 'S' ? quedan[0] : quedan[0] + ' / ' + SE_BUSCA);
-        /* casillero que quedó vacío: no debe conservar bajas ni congelados del anterior */
-        if (!quedan.length && db.bajas[cPrestada]) delete db.bajas[cPrestada][sl];
+        if (!quedan.length) {
+            /* nadie queda en el casillero: se borra entero para que desaparezca de la tabla */
+            let perdidos = limpiarSlot(cPrestada, sl);
+            if (perdidos.length) anotarAclarar(cPrestada, nom, 'salió de la lista de inscritos y tenía partidos', perdidos);
+        } else db.jugadores[cPrestada][sl] = quedan[0] + (partes.length > 1 ? ' / ' + SE_BUSCA : '');   /* el casillero era de dobles si traía dos nombres */
         tocadas[cPrestada] = 1;
     });
     /* 2) descongelarlo en su categoría real */
@@ -3448,6 +3500,43 @@ function regresarEnCuadros(nom, cPrestada, cReal) {
         });
     }
     return Object.keys(tocadas);
+}
+/* Respaldo para datos de versiones anteriores: su inscripción no trae la marca, pero su
+   nombre aparece congelado en el cuadro de otra categoría suya. */
+function catCongeladaCuadro(tid, id, c) {
+    let r = (perf.ins[tid] || {})[id]; if (!r) return '';
+    let nom = r.nombre || '';
+    return Object.keys(r.p || {}).find(c2 => c2 !== c && db.jugadores[c2]
+        && slotsConJugador(c2, [nom]).some(sl => esCongelado(c2, sl))) || '';
+}
+/* La categoría real de un jugador prestado a «c», por la marca de su inscripción o por el cuadro */
+function catRealCongelada(tid, id, c) { return catCongeladaPor(tid, id, c) || catCongeladaCuadro(tid, id, c); }
+/* ¿Alguien más de esta categoría sigue teniéndolo como su pareja autorizada? */
+function quienLoRequiere(tid, c, id) {
+    let o = filasCat(tid, c).find(x => x.id !== id && x.g.pj === id && (x.g.e || 'S') !== 'R');
+    return o ? o.nom : '';
+}
+/* Lo saca de la categoría prestada «c» y lo descongela en la suya, cuadros incluidos.
+   Devuelve null si no era un prestado. */
+async function regresarASuCategoria(tid, id, c, callado) {
+    let otraC = catRealCongelada(tid, id, c); if (!otraC) return null;
+    let r = (perf.ins[tid] || {})[id] || {}, nom = r.nombre || '';
+    let lo = quienLoRequiere(tid, c, id);
+    if (lo) {
+        if (!callado) alert('«' + nom + '» sigue apuntado como pareja de «' + lo + '» en ' + catTitulo(c)
+            + ', así que por ahora se queda congelado en ' + catTitulo(otraC) + '.\n\nDeshaz primero esa pareja.');
+        return { ok: false, otraC, nom, lo };
+    }
+    try { await nube.api.update(nube.api.ref(nube.rtdb), updRegresar(tid, id, c, otraC)); }
+    catch (x) { if (!callado) alert('No se pudo regresar a su categoría: ' + x.message); return { ok: false, otraC, nom }; }
+    arreglarCuadros(regresarEnCuadros(nom, c, otraC));
+    return { ok: true, otraC, nom };
+}
+/* Guarda y repinta las categorías que cambiaron */
+function arreglarCuadros(cats) {
+    if (!cats || !cats.length) return;
+    saveDB();
+    cats.forEach(cc => { try { buildCategoriasDOM(cc); updateStandings(cc); } catch (e) {} });
 }
 async function deshacerPareja(tid, id, c) {
     let rows = filasCat(tid, c), A = rows.find(x => x.id === id); if (!A) return;
@@ -3467,10 +3556,7 @@ async function deshacerPareja(tid, id, c) {
     /* Arreglar los cuadros en el acto: sale de la categoría prestada y se descongela en la suya. */
     let tocadas = {};
     traidos.forEach(z => regresarEnCuadros(z.nom, c, z.otraC).forEach(cc => tocadas[cc] = 1));
-    if (Object.keys(tocadas).length) {
-        saveDB();
-        Object.keys(tocadas).forEach(cc => { try { buildCategoriasDOM(cc); updateStandings(cc); } catch (e) {} });
-    }
+    arreglarCuadros(Object.keys(tocadas));
     avisoFlotante(traidos.length
         ? '❄ ' + traidos[0].nom + ' salió de ' + catTitulo(c) + ' y regresó a ' + catTitulo(traidos[0].otraC) + ' · pulsa «Generar programación» en las dos categorías'
         : 'Pareja deshecha · pulsa «Pasar confirmados a las categorías» para actualizar el cuadro');
@@ -3723,7 +3809,21 @@ document.addEventListener('change', async e => {
         if (v === 'C') _miCambio[tid + '|' + id + '|' + c] = Date.now();
         let cambios = cambiosEstado(tid, id, c, v);
         if (!cambios) { t.value = gestDe(tid, id, c).e || 'S'; return; }
-        await gestSet(tid, id, c, cambios); setTimeout(autoPasarPendientes, 50); return;
+        await gestSet(tid, id, c, cambios);
+        /* Rechazado o a lista de espera: sale del cuadro de esta categoría. Si vino prestado
+           de otra, regresa a la suya, salvo que alguien de aquí siga teniéndolo como pareja. */
+        if (v === 'R' || v === 'L') {
+            let res = await regresarASuCategoria(tid, id, c);
+            if (res && res.ok) avisoFlotante('↩ ' + res.nom + ' regresó a ' + catTitulo(res.otraC) + ', descongelado');
+            else if (!res) {
+                let r = (perf.ins[tid] || {})[id];
+                if (r && tid === db.activo) {
+                    arreglarCuadros(regresarEnCuadros(r.nombre, c, ''));
+                    avisoFlotante((v === 'R' ? '✖ ' : '⏳ ') + r.nombre + ' salió del cuadro de ' + catTitulo(c));
+                }
+            }
+        }
+        setTimeout(autoPasarPendientes, 50); return;
     }
     if (t.classList.contains('ins-nota')) { await gestSet(tid, id, c, { nota: String(t.value || '').trim() }); avisoFlotante('✍ Nota guardada'); return; }
     if (t.classList.contains('ins-m')) { await gestSet(tid, id, c, { m: t.value === '' ? null : parseFloat(t.value) }); return; }
@@ -3767,9 +3867,26 @@ document.addEventListener('click', async e => {
         } catch (x) { alert('No se pudo borrar: ' + x.message); }
         return;
     }
+    if (t.classList.contains('acl-ok')) {
+        let i = parseInt(t.dataset.i);
+        let L = (db.aclarar || []).filter(x => x && x.nom);
+        if (L[i]) { db.aclarar = (db.aclarar || []).filter(x => x !== L[i]); saveDB(); renderTorneos(); }
+        return;
+    }
+    if (t.classList.contains('acl-todo')) {
+        if (!confirm('¿Marcar todos los casos por aclarar como revisados? Se quita la lista.')) return;
+        db.aclarar = []; saveDB(); renderTorneos(); return;
+    }
+    if (t.classList.contains('ins-volver')) {
+        let r = (perf.ins[tid] || {})[id], oc = catRealCongelada(tid, id, c); if (!r || !oc) return;
+        if (!confirm(`¿Regresar a "${r.nombre}" a «${catTitulo(oc)}»?\n\nSale de «${catTitulo(c)}», se descongela en su categoría y vuelve a la lista de quienes buscan compañero.`)) return;
+        let res = await regresarASuCategoria(tid, id, c);
+        if (res && res.ok) avisoFlotante('↩ ' + res.nom + ' regresó a ' + catTitulo(res.otraC) + ', descongelado');
+        return;
+    }
     if (t.classList.contains('ins-del')) {
         let r = (perf.ins[tid] || {})[id]; if (!r) return;
-        let vuelveA = catCongeladaPor(tid, id, c);
+        let vuelveA = catRealCongelada(tid, id, c);
         if (!confirm(`¿Quitar esta categoría de la inscripción de "${r.nombre}"? No se puede deshacer.`
             + (vuelveA ? `\n\n❄ Había venido de «${catTitulo(vuelveA)}»: regresa a esa categoría, ya sin estar congelado.` : ''))) return;
         let up = { ['gest/' + tid + '/' + id + '/' + c]: null };
@@ -3779,7 +3896,10 @@ document.addEventListener('click', async e => {
         let yo = filasCat(tid, id && c ? c : c).find(z => z.id === id), ex = (yo && yo.par && yo.par.row) || null;
         if (ex) { Object.assign(up, updSoltar(tid, c, [ex.id])); _miCambio[tid + '|' + ex.id + '|' + c] = Date.now(); }
         try { await nube.api.update(nube.api.ref(nube.rtdb), up); } catch (x) { alert('No se pudo borrar: ' + x.message); return; }
-        avisoFlotante('Quitado de ' + catTitulo(c) + ' · pulsa «Pasar confirmados a las categorías» para que salga del cuadro y de los horarios');
+        if (tid === db.activo) arreglarCuadros(regresarEnCuadros(r.nombre, c, vuelveA || ''));
+        avisoFlotante(vuelveA
+            ? '❄ ' + r.nombre + ' salió de ' + catTitulo(c) + ' y regresó a ' + catTitulo(vuelveA)
+            : 'Quitado de ' + catTitulo(c) + ' · pulsa «Pasar confirmados a las categorías» para que salga del cuadro y de los horarios');
         return;
     }
     if (t.classList.contains('ins-wa') || t.classList.contains('ins-wapar')) {
