@@ -3350,6 +3350,12 @@ function htmlInscripciones(tid) {
                     else par = p ? `${esc(p.nom)} ${p.mutua ? '<span class="text-green-700" title="Ambos se nombraron">✔ confirmada</span>' : (!p.row ? '<span class="text-red-700" title="Escribió ese nombre en su solicitud, pero esa persona no está inscrita en esta categoría">⚠ no está inscrito aquí</span>' : '<span class="text-amber-700">⏳ sin confirmar</span>')}<button class="ins-despj underline text-red-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Deshacer esta pareja: los dos vuelven a la lista de quienes buscan compañero">deshacer</button>` : '<span class="text-red-700">sin pareja</span>';
                     if (!p || !p.mutua) par += `<div><select class="ins-pj border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">Emparejar con…</option>${libres.map(x => `<option value="${x.id}">${esc(x.nom)}</option>`).join('')}</select>${libres.length ? ` <span class="text-[11px] text-gray-500">${libres.length} libre${libres.length > 1 ? 's' : ''}</span>` : ' <span class="text-[11px] text-gray-500">nadie libre todavía</span>'}${p && p.pid && perf.meta[p.pid] && (perf.meta[p.pid].tel) ? ` <button class="ins-wapar underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">avisar a su pareja</button>` : ''}</div>`;
                 }
+                if (M !== 'S' && (!f.par || !f.par.row)) {
+                    /* Lo pidió al inscribirse pero esa persona no está en esta categoría:
+                       si está inscrita en otra (o tiene perfil), se trae de un toque. */
+                    let dn = String(((f.r.p || {})[c] || {}).par || '').trim(), mm = dn ? buscarPareja(tid, c, dn) : null;
+                    if (mm) par += `<div class="mt-1"><button class="ins-traer rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" data-pid="${mm.pid}" title="Lo pidió como pareja al inscribirse: tráelo a esta categoría y confírmalos">↪ traer a ${esc(mm.nom)}${mm.cat ? ' de ' + esc(catTitulo(mm.cat)) : ' (de Perfiles)'}</button></div>`;
+                }
                 if (M !== 'S' && (!f.par || !f.par.mutua)) par += htmlAsignar(tid, c, f, rows, k);
                 return `<tr class="border-b align-top"><td class="p-1 border" data-l="Jugador"><div class="font-bold">${esc(f.nom)}</div><div>${chip}</div>${pf.id && nivelTxt(perf.meta[pf.id]) ? `<div class="text-purple-800" title="Escalera · rankings · UTR">🌱 ${esc(nivelTxt(perf.meta[pf.id]))}</div>` : ''}${(M !== 'S' && pf.id && f.par && f.par.pid && perf.meta[f.par.pid] && parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T))) ? `<div class="text-amber-700">⚠ pareja con niveles distintos: ${esc(parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T)))}</div>` : ''}<div class="text-gray-500">📱 ${esc(f.r.tel || '')}${f.r.tutor ? ' · tutor: ' + esc(f.r.tutor) : ''}${edadDe(f.r.nac) !== '' && edadDe(f.r.nac) < 18 ? ' <b class="text-amber-700">menor</b>' : ''}</div></td>
                     <td class="p-1 border" data-l="Pareja">${par}</td>
@@ -3392,17 +3398,31 @@ function distNivel(a, b) {
     for (const k of ['esc', 'utr', 'nac', 'reg']) { let x = valCrit(a, k), y = valCrit(b, k); if (x != null && y != null) return [ ['esc', 'utr', 'nac', 'reg'].indexOf(k), Math.abs(x - y) ]; }
     return [9, 0];
 }
+/* Busca por nombre a la pareja que el jugador declaró en su solicitud, entre los inscritos
+   de las otras categorías del torneo y, si no, entre los perfiles. */
+function buscarPareja(tid, c, nombre) {
+    let n = normN(nombre); if (!n) return null;
+    let T = db.torneos[tid] || {}, res = null;
+    categorias.forEach(c2 => {
+        if (res || c2 === c || !(T.cats && T.cats[c2] && T.cats[c2].on)) return;
+        listaIns(tid).filter(x => x.r.p && x.r.p[c2]).forEach(x => {
+            if (res || normN(x.r.nombre) !== n) return;
+            let pid = perfilDeIns(x.r).id;
+            if (pid) res = { pid, cat: c2, nom: x.r.nombre };
+        });
+    });
+    if (!res) {
+        let pid = Object.keys(perf.meta).find(i => normN(perf.meta[i].nombre) === n);
+        if (pid) res = { pid, cat: '', nom: perf.meta[pid].nombre };
+    }
+    return res;
+}
 function htmlAsignar(tid, c, f, rows, k) {
     if (!perf.listo) return '';
     let miId = (f.pf && f.pf.id) || '';   /* puede no tener perfil: entonces no hay nivel que comparar */
     let mia = miId ? perf.meta[miId] : null, insCat = listaIns(tid).filter(x => x.r.p && x.r.p[c]);
     let usados = new Set(insCat.map(x => perfilDeIns(x.r).id).filter(x => x));
     let nombresYa = new Set(insCat.map(x => normN(x.r.nombre)));   /* los que ya se inscribieron aunque no se hayan vinculado */
-    let rama = k && k.rama, cand = Object.keys(perf.meta).filter(i => i !== miId && !usados.has(i) && !nombresYa.has(normN(perf.meta[i].nombre))).filter(i => {
-        let sx = perf.meta[i].sexo; if (!rama || !sx) return true;
-        return rama === 'M' ? (mia && mia.sexo ? sx !== mia.sexo : true) : sx === rama;
-    }).map(i => ({ i, d: distNivel(mia, perf.meta[i]) })).sort((x, y) => x.d[0] - y.d[0] || x.d[1] - y.d[1] || String(perf.meta[x.i].nombre).localeCompare(perf.meta[y.i].nombre, 'es')).slice(0, 40);
-    if (!cand.length) return '';
     /* De qué otra categoría del torneo viene cada candidato, para poder traer a un jugador
        de categoría menor (o mayor) como pareja. */
     let otras = {};
@@ -3412,7 +3432,20 @@ function htmlAsignar(tid, c, f, rows, k) {
             let pi = perfilDeIns(x.r).id; if (pi) otras[pi] = otras[pi] || catTitulo(c2);
         });
     });
-    return `<div class="mt-1"><select class="ins-asig border rounded p-0.5 text-amber-900 bg-amber-50" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Trae a cualquier jugador con perfil, aunque sea de otra categoría o no esté inscrito; queda inscrito aquí y confirmado como su pareja"><option value="">Traer compañero de otra categoría o de Perfiles…</option>${cand.map(x => `<option value="${x.i}">${esc(perf.meta[x.i].nombre)}${nivelTxt(perf.meta[x.i]) ? ' · ' + esc(nivelTxt(perf.meta[x.i])) : ''}${otras[x.i] ? ' · ya inscrito en ' + esc(otras[x.i]) : ''}</option>`).join('')}</select></div>`;
+    let rama = k && k.rama;
+    /* Primero los de la rama de esta categoría. Los de otra rama aparecen también, pero
+       sólo si YA están inscritos en este torneo (así se presta a alguien de otra categoría). */
+    let cand = Object.keys(perf.meta).filter(i => i !== miId && !usados.has(i) && !nombresYa.has(normN(perf.meta[i].nombre)))
+        .map(i => {
+            let sx = perf.meta[i].sexo;
+            let suRama = (!rama || !sx) ? true : (rama === 'M' ? (mia && mia.sexo ? sx !== mia.sexo : true) : sx === rama);
+            return { i, suRama, otra: otras[i] || '', d: distNivel(mia, perf.meta[i]) };
+        })
+        .filter(x => x.suRama || x.otra)
+        .sort((x, y) => (x.suRama === y.suRama ? 0 : (x.suRama ? -1 : 1)) || x.d[0] - y.d[0] || x.d[1] - y.d[1] || String(perf.meta[x.i].nombre).localeCompare(perf.meta[y.i].nombre, 'es'))
+        .slice(0, 40);
+    if (!cand.length) return '';
+    return `<div class="mt-1"><select class="ins-asig border rounded p-0.5 text-amber-900 bg-amber-50" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Trae a cualquier jugador con perfil, aunque sea de otra categoría o no esté inscrito; queda inscrito aquí y confirmado como su pareja"><option value="">Traer compañero de otra categoría o de Perfiles…</option>${cand.map(x => `<option value="${x.i}">${esc(perf.meta[x.i].nombre)}${nivelTxt(perf.meta[x.i]) ? ' · ' + esc(nivelTxt(perf.meta[x.i])) : ''}${x.otra ? ' · ya inscrito en ' + esc(x.otra) : ''}${x.suRama ? '' : ' · de otra rama'}</option>`).join('')}</select></div>`;
 }
 /* Deja a esos inscritos realmente sin pareja: borra el enlace que puso el administrador y
    también el nombre de pareja que el propio jugador escribió en su solicitud. Sin esto la
@@ -4004,6 +4037,10 @@ document.addEventListener('click', async e => {
     if (t.classList.contains('acl-todo')) {
         if (!confirm('¿Marcar todos los casos por aclarar como revisados? Se quita la lista.')) return;
         db.aclarar = []; saveDB(); renderTorneos(); return;
+    }
+    if (t.classList.contains('ins-traer')) {
+        if (t.dataset.pid) await asignarCompanero(tid, id, c, t.dataset.pid);
+        return;
     }
     if (t.classList.contains('ins-volver')) {
         let r = (perf.ins[tid] || {})[id], oc = catRealCongelada(tid, id, c); if (!r || !oc) return;
