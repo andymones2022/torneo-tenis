@@ -467,6 +467,7 @@ function loadDB() {
         ['jugadores', 'scores', 'config', 'manual', 'layout', 'datos', 'siembra', 'horario', 'vinc', 'bajas', 'sembrado'].forEach(f => {
             categorias.forEach(c => { if (d[f] && d[f][c] !== undefined && d[f][c] !== null) base[f][c] = d[f][c]; });
         });
+        ['aclarar', 'respaldos'].forEach(k => { if (Array.isArray(d[k])) base[k] = d[k]; });
         categorias.forEach(c => {
             let a = base.jugadores[c];
             if (!Array.isArray(a)) a = [];
@@ -480,6 +481,7 @@ function loadDB() {
                                     f: ks.some(k => !k.startsWith('P_')) ? 'sets' : 'pro' });
             } else base.formato[c] = normFmt(d.formato[c]);
         });
+        sanearCuadros(base);
         return base;
     }
     for (let k of OLD_KEYS) {
@@ -623,6 +625,8 @@ function pintarTabs() {
 function aplicarRemoto() {
     if (hist) return;   // mientras se consulta un torneo guardado no se toca la pantalla
     db = fromRemote(nube.pub, puedeEditar() ? nube.priv : null);
+    let _arr = sanearCuadros(db);   /* los casilleros con huecos repetidos no se muestran ni se guardan así */
+    if (_arr && puedeEditar()) setTimeout(() => { saveDB(); avisoFlotante('🧽 Se arreglaron ' + _arr + ' casillero(s) con «SE BUSCA COMPAÑERO» de más'); }, 400);
     let hojas = flatten(toRemote(db), '', {});
     if (!puedeEditar()) Object.keys(hojas).forEach(k => { if (k.startsWith('privado/')) delete hojas[k]; });
     nube.lastSync = hojas;
@@ -3076,7 +3080,7 @@ function perfilPareja(pp) {
 }
 function gestDe(tid, id, c) { let g = ((perf.gest[tid] || {})[id] || {})[c]; return g && typeof g === 'object' ? g : {}; }
 function filasCat(tid, c) {
-    let rows = listaIns(tid).filter(x => x.r.p && x.r.p[c]).map(x => { let pf = perfilDeIns(x.r); return { id: x.id, r: x.r, c, pf, g: gestDe(tid, x.id, c), cong: (x.r.p[c] || {}).cong || '', nom: (pf.id && pf.est === 'ok') ? perf.meta[pf.id].nombre : x.r.nombre }; });
+    let rows = listaIns(tid).filter(x => x.r.p && x.r.p[c]).map(x => { let pf = perfilDeIns(x.r); return { id: x.id, r: x.r, c, pf, g: gestDe(tid, x.id, c), cong: (x.r.p[c] || {}).cong || '', nom: ((pf.id && pf.est === 'ok' && String((perf.meta[pf.id] || {}).nombre || '').trim()) || x.r.nombre || '').trim() }; });
     rows.forEach(f => { f.par = parejaFila(rows, f); });
     return rows;
 }
@@ -3561,7 +3565,7 @@ function quitarNombreDeCuadro(nom, cat, motivo) {
         if (!quedan.length) {
             let perdidos = limpiarSlot(cat, sl);
             if (perdidos.length) anotarAclarar(cat, nom, motivo || 'salió de la lista de inscritos y tenía partidos', perdidos);
-        } else db.jugadores[cat][sl] = quedan.slice(0, 2).join(' / ') + ((dobles && quedan.length < 2) ? ' / ' + SE_BUSCA : '');
+        } else db.jugadores[cat][sl] = textoCasillero(quedan.join(' / '), dobles);
         toco = true;
     });
     return toco;
@@ -3694,6 +3698,32 @@ async function insManual(tid) {
 /* Misma pareja aunque los nombres vengan en distinto orden (A / B = B / A) */
 function claveNom(x) { return normN(x || '').split('/').map(t => t.trim()).filter(t => t).sort().join('/'); }
 const SE_BUSCA = 'SE BUSCA COMPAÑERO';
+/* Quita de un texto de casillero los huecos «SE BUSCA COMPAÑERO» y lo deja como debe:
+   'Juan / Pedro', 'Juan / SE BUSCA COMPAÑERO', 'Juan' o '' si no hay nadie de verdad. */
+function textoCasillero(txt, dobles) {
+    let partes = String(txt || '').split('/').map(t => t.trim()).filter(t => t);
+    let reales = partes.filter(t => !/se busca/i.test(t)).slice(0, 2);
+    if (!reales.length) return '';
+    let hueco = dobles === undefined ? partes.length > reales.length : dobles;
+    return reales.join(' / ') + ((hueco && reales.length < 2) ? ' / ' + SE_BUSCA : '');
+}
+/* Pasa por todos los cuadros y arregla los casilleros con huecos repetidos o sin
+   ningún jugador de verdad. Devuelve cuántos corrigió. */
+function sanearCuadros(d) {
+    d = d || db; let n = 0;
+    categorias.forEach(c => {
+        let A = d.jugadores && d.jugadores[c]; if (!Array.isArray(A)) return;
+        A.forEach((x, i) => {
+            if (!x) return;
+            let t = textoCasillero(x);
+            if (t === String(x)) return;
+            A[i] = t;
+            if (!t) { if (d.vinc && d.vinc[c]) delete d.vinc[c][i]; if (d.bajas && d.bajas[c]) delete d.bajas[c][i]; }
+            n++;
+        });
+    });
+    return n;
+}
 /* Copia celular, edad, correo y UTR del inscrito (y su perfil) a «Datos de los jugadores»; no pisa lo ya capturado */
 function volcarDatos(c, slot, filas) {
     db.datos[c] = db.datos[c] || {};
@@ -3785,6 +3815,8 @@ function pasarConfirmados(tid, filtro, auto) {
         let riesgo = Object.keys(db.scores[c] || {}).length > 0 || Object.keys(db.horario[c] || {}).length > 0;
         let ya = new Set((db.jugadores[c] || []).map(x => claveNom(x)).filter(x => x));
         rows.filter(f => f.g.e === 'C' && (!filtro || filtro(f))).forEach(f => {
+            /* sin nombre no entra al cuadro: dejaría un renglón «/ SE BUSCA COMPAÑERO» */
+            if (!String(f.nom || '').trim()) { omit.push('(una solicitud sin nombre: revísala en Inscripciones)'); return; }
             let nombre, ids = (f.pf.id && f.pf.est === 'ok') ? [f.pf.id] : [];
             let reemplazar = [];
             if (!D) nombre = f.nom;
@@ -3806,11 +3838,11 @@ function pasarConfirmados(tid, filtro, auto) {
                         let ts = String(x).split('/').map(t => claveNom(t));
                         return ts.includes(fn) && ts.includes(pn);
                     })) return;
-                    nombre = f.nom + ' / ' + SE_BUSCA; }   /* entra a la lista mientras llega su compañero */
+                    nombre = textoCasillero(f.nom, true); }   /* entra a la lista mientras llega su compañero */
                 else {
                     let key = [f.id, p.rid || normN(p.nom)].sort().join('|'); if (hechos.has(key)) return; hechos.add(key);
-                    nombre = f.nom + ' / ' + p.nom; if (p.pid) ids.push(p.pid);
-                    reemplazar = [claveNom(f.nom + ' / ' + SE_BUSCA), claveNom(p.nom + ' / ' + SE_BUSCA)];
+                    nombre = textoCasillero(f.nom + ' / ' + p.nom, true); if (p.pid) ids.push(p.pid);
+                    reemplazar = [claveNom(textoCasillero(f.nom, true)), claveNom(textoCasillero(p.nom, true))];
                 }
             }
             if (auto && riesgo) {
@@ -3846,7 +3878,8 @@ function pasarConfirmados(tid, filtro, auto) {
             n++;
         });
     });
-    if (n || nDatos) { saveDB(); pintarTabs(); }
+    let arr = sanearCuadros(db);   /* por si quedó algún casillero con huecos de más */
+    if (n || nDatos || arr) { saveDB(); pintarTabs(); }
     if (auto) { if (n) avisoFlotante('✔ Pasó a su categoría: ' + nombresPasados.join(', ')); else if (omit.length) avisoFlotante('⚠ No pasó a los grupos: ' + omit.join('; ')); return n; }
     alert(`Se pasaron ${n} inscripción(es) a las categorías.` + (omit.length ? `\n\nNo se pasaron:\n- ${omit.join('\n- ')}` : ''));
     return n;
