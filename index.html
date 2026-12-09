@@ -3708,7 +3708,13 @@ async function asignarCompanero(tid, id, c, pid) {
     }
     if (existente) up['inscripciones/' + tid + '/' + nid + '/p/' + c] = x;
     else up['inscripciones/' + tid + '/' + nid] = { ts: Date.now(), aut: true, adm: true, pid, nombre: m.nombre, nac: m.nac || '2000-01-01', sexo: m.sexo || '', tel: m.tel || '-', p: { [c]: x } };
-    try { await nube.api.update(nube.api.ref(nube.rtdb), up); } catch (e) { alert('No se pudo inscribir: ' + e.message); return; }
+    try { await nube.api.update(nube.api.ref(nube.rtdb), up); }
+    catch (e) {
+        alert(/permission/i.test(e.message || '')
+            ? 'Firebase no deja guardar el congelado.\n\nLas reglas de la base todavía no permiten el campo «cong» en las inscripciones.\n\nEntra a Firebase → Realtime Database → Reglas y pega las reglas nuevas (las del archivo reglas_compacto.json). No se guardó nada, así que puedes repetirlo después.'
+            : 'No se pudo inscribir: ' + e.message);
+        return;
+    }
     _miCambio[tid + '|' + nid + '|' + c] = Date.now(); _miCambio[tid + '|' + id + '|' + c] = Date.now();
     await gestSet(tid, nid, c, { e: 'C', pj: id }); await gestSet(tid, id, c, { e: 'C', pj: nid });
     if (otraC) avisoFlotante('❄ ' + m.nombre + ': congelado en ' + catTitulo(otraC) + ', juega en ' + catTitulo(c) + ' · pulsa «Pasar confirmados a las categorías»');
