@@ -3151,6 +3151,20 @@ function espejoIns() {
         });
     }, 2500);
 }
+/* Aviso cuando el formulario público no acepta inscripciones: el administrador ve por qué
+   y puede reabrirlas de un toque. */
+function htmlAvisoCerrado(tid, T) {
+    if (!T || insAbierta(T)) return '';
+    let venc = cierreVencido(T), motivo = venc
+        ? 'la fecha de cierre ya pasó (' + new Date(T.cierre).toLocaleDateString('es-MX') + ')'
+        : 'el torneo está en «' + esc(T.estado || 'sin estado') + '», no en «Inscripciones abiertas»';
+    return `<div class="border-l-4 border-red-500 bg-red-50 rounded p-2 mb-2 text-xs">
+        <div class="font-bold text-red-800">⚠ El formulario en línea no acepta inscripciones: ${motivo}.</div>
+        <div class="text-gray-700">Los jugadores ven «Por ahora no hay torneos con inscripciones abiertas».
+        Tú sí puedes seguir inscribiendo aquí abajo con «＋ Inscribir a un jugador yo mismo».</div>
+        <button class="tor-btn mt-1 px-3 py-1 rounded font-bold bg-green-600 text-white" data-acc="reabririns" data-id="${tid}">🔓 Reabrir inscripciones en línea</button>
+    </div>`;
+}
 /* Respaldos de los cuadros, para restaurar o bajar a un archivo */
 function htmlRespaldos(tid) {
     let L = (db.respaldos || []).filter(x => x && x.cats);
@@ -3379,6 +3393,7 @@ function htmlInscripciones(tid) {
             <button class="tor-btn px-3 py-1 rounded text-xs font-bold bg-gray-200" data-acc="cerrarins">Cerrar panel</button></div></div>
         <div class="text-xs text-gray-600 mb-2">Estado: <b>${esc(T.estado || '')}</b>${cierreVencido(T) ? ' · <b class="text-red-700">la fecha de cierre ya pasó (el formulario público ya no recibe inscripciones)</b>' : ''} · Cuota: <b>${esc(cuotaTxt(T) || 'sin definir (captúrala en Editar → Cooperación)')}</b>${/pareja/i.test(T.coopNota || '') ? ' (por pareja: se divide entre los dos jugadores)' : ''} · ${nIns} solicitud(es)</div>
         ${htmlResumenIns(tid, todas, cats, T)}
+        ${htmlAvisoCerrado(tid, T)}
         ${htmlAclarar(tid)}
         ${htmlRespaldos(tid)}
         <div class="flex flex-wrap gap-3 items-center p-2 rounded bg-blue-50 text-sm mb-2"><span>Confirmados: cuota <b>${pesos(total.esp)}</b> · cobrado <b class="text-green-700">${pesos(total.cob)}</b> · por cobrar <b class="text-red-700">${pesos(Math.max(0, total.esp - total.cob))}</b></span>
@@ -5175,6 +5190,19 @@ document.addEventListener('click', e => {
         else if (acc === 'limpiarcuadros') limpiarCuadros(id);
         else if (acc === 'abririns') { let T = db.torneos[id]; T.estado = T.estado === 'Inscripciones abiertas' ? 'Confirmado' : 'Inscripciones abiertas'; saveDB(); renderTorneos(); }
         else if (acc === 'imanual') insManual(id);
+        else if (acc === 'reabririns') {
+            let T = db.torneos[id]; if (!T) return;
+            let hoy = new Date(), def = new Date(hoy.getTime() + 7 * 864e5).toISOString().slice(0, 10);
+            if (cierreVencido(T)) {
+                let q = prompt('¿Hasta qué día quedan abiertas las inscripciones? (año-mes-día)\n\nLa fecha de cierre anterior ya pasó.', def);
+                if (q === null) return;
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(String(q).trim())) { alert('Escribe la fecha así: 2026-12-31'); return; }
+                T.cierre = String(q).trim();
+            }
+            T.estado = 'Inscripciones abiertas';
+            saveDB(); renderTorneos();
+            avisoFlotante('🔓 Inscripciones abiertas' + (T.cierre ? ' hasta el ' + new Date(T.cierre).toLocaleDateString('es-MX') : ''));
+        }
         else if (acc === 'activar') activarTorneo(id);
         else if (acc === 'ver') verHistorico(id);
         else if (acc === 'plantilla') agregarCategoriasPlantilla(id);
