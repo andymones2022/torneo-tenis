@@ -3395,7 +3395,9 @@ function htmlInscripciones(tid) {
                 if (M !== 'S') {
                     let p = f.par, libres = rows.filter(x => x.id !== f.id && !x.cong && !x.g.pj && !(x.par && x.par.mutua));
                     if (f.cong) par = `<span class="text-blue-700 font-bold" title="Juega este torneo como pareja en una categoría mayor; aquí queda apartado y sin partidos">❄ Congelado · juega en ${esc(catTitulo(f.cong))}</span>`;
-                    else par = p ? `${esc(p.nom)} ${p.mutua ? '<span class="text-green-700" title="Ambos se nombraron">✔ confirmada</span>' : (!p.row ? '<span class="text-red-700" title="Escribió ese nombre en su solicitud, pero esa persona no está inscrita en esta categoría">⚠ no está inscrito aquí</span>' : '<span class="text-amber-700">⏳ sin confirmar</span>')}<button class="ins-despj underline text-red-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Deshacer esta pareja: los dos vuelven a la lista de quienes buscan compañero">deshacer</button>` : '<span class="text-red-700">sin pareja</span>';
+                    else par = p ? `${esc(p.nom)} ${p.mutua ? '<span class="text-green-700" title="Ambos se nombraron">✔ confirmada</span>' : (!p.row ? '<span class="text-red-700" title="Escribió ese nombre en su solicitud, pero esa persona no está inscrita en esta categoría">⚠ no está inscrito aquí</span>'
+                        + `<button class="ins-edpar underline text-blue-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Corregir el nombre que escribió de su pareja">✏ nombre</button>`
+                        + (() => { let sg = parecidoEn(rows, p.nom, f.id); return (sg && !sg.row.g.pj) ? `<div class="mt-0.5"><button class="ins-pjsug rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" data-otro="${sg.row.id}" title="Los nombres se parecen: se cambia ${sg.d} letra(s)">¿es «${esc(sg.row.nom)}»? emparejar</button></div>` : ''; })() : '<span class="text-amber-700">⏳ sin confirmar</span>')}<button class="ins-despj underline text-red-700 text-[11px] ml-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Deshacer esta pareja: los dos vuelven a la lista de quienes buscan compañero">deshacer</button>` : '<span class="text-red-700">sin pareja</span>';
                     if (!p || !p.mutua) par += `<div><select class="ins-pj border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">Emparejar con…</option>${libres.map(x => `<option value="${x.id}">${esc(x.nom)}</option>`).join('')}</select>${libres.length ? ` <span class="text-[11px] text-gray-500">${libres.length} libre${libres.length > 1 ? 's' : ''}</span>` : ' <span class="text-[11px] text-gray-500">nadie libre todavía</span>'}${p && p.pid && perf.meta[p.pid] && (perf.meta[p.pid].tel) ? ` <button class="ins-wapar underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">avisar a su pareja</button>` : ''}</div>`;
                 }
                 if (M !== 'S' && (!f.par || !f.par.row)) {
@@ -3405,7 +3407,7 @@ function htmlInscripciones(tid) {
                     if (mm) par += `<div class="mt-1"><button class="ins-traer rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" data-pid="${mm.pid}" title="Lo pidió como pareja al inscribirse: tráelo a esta categoría y confírmalos">↪ traer a ${esc(mm.nom)}${mm.cat ? ' de ' + esc(catTitulo(mm.cat)) : ' (de Perfiles)'}</button></div>`;
                 }
                 if (M !== 'S' && (!f.par || !f.par.mutua)) par += htmlAsignar(tid, c, f, rows, k);
-                return `<tr class="border-b align-top"><td class="p-1 border" data-l="Jugador"><div class="font-bold">${esc(f.nom)}</div><div>${chip}</div>${pf.id && nivelTxt(perf.meta[pf.id]) ? `<div class="text-purple-800" title="Escalera · rankings · UTR">🌱 ${esc(nivelTxt(perf.meta[pf.id]))}</div>` : ''}${(M !== 'S' && pf.id && f.par && f.par.pid && perf.meta[f.par.pid] && parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T))) ? `<div class="text-amber-700">⚠ pareja con niveles distintos: ${esc(parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T)))}</div>` : ''}<div class="text-gray-500">📱 ${esc(f.r.tel || '')}${f.r.tutor ? ' · tutor: ' + esc(f.r.tutor) : ''}${edadDe(f.r.nac) !== '' && edadDe(f.r.nac) < 18 ? ' <b class="text-amber-700">menor</b>' : ''}</div></td>
+                return `<tr class="border-b align-top"><td class="p-1 border" data-l="Jugador"><div class="font-bold">${esc(f.nom)} <button class="ins-ednom underline text-blue-700 text-[11px] font-normal" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Corregir el nombre con el que se inscribió (también se cambia en el cuadro)">✏</button></div><div>${chip}</div>${pf.id && nivelTxt(perf.meta[pf.id]) ? `<div class="text-purple-800" title="Escalera · rankings · UTR">🌱 ${esc(nivelTxt(perf.meta[pf.id]))}</div>` : ''}${(M !== 'S' && pf.id && f.par && f.par.pid && perf.meta[f.par.pid] && parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T))) ? `<div class="text-amber-700">⚠ pareja con niveles distintos: ${esc(parAviso(perf.meta[pf.id], perf.meta[f.par.pid], semCfg(T)))}</div>` : ''}<div class="text-gray-500">📱 ${esc(f.r.tel || '')}${f.r.tutor ? ' · tutor: ' + esc(f.r.tutor) : ''}${edadDe(f.r.nac) !== '' && edadDe(f.r.nac) < 18 ? ' <b class="text-amber-700">menor</b>' : ''}</div></td>
                     <td class="p-1 border" data-l="Pareja">${par}</td>
                     <td class="p-1 border" data-l="Estado de la solicitud"><select class="ins-e border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}">${Object.keys(ESTADOS_INS).map(v => opt(v, ESTADOS_INS[v], e)).join('')}</select>
                     <textarea class="ins-nota w-full border rounded p-1 mt-1 text-[11px] ${(e === 'R' || e === 'L') ? (String(f.g.nota || '').trim() ? 'border-blue-400 bg-blue-50' : 'border-red-400 bg-red-50') : 'border-gray-200'}" rows="2" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="El jugador ve esta nota al consultar su folio y va en el mensaje de WhatsApp" placeholder="${e === 'R' ? 'Motivo del rechazo…' : e === 'L' ? 'Por qué está en lista de espera…' : 'Nota (opcional)'}">${esc(f.g.nota || '')}</textarea></td>
@@ -3821,6 +3823,31 @@ async function llevarPareja(tid, id, c, cA) {
     [f, B].forEach(X => { _miCambio[tid + '|' + X.id + '|' + cA] = Date.now(); _miCambio[tid + '|' + X.id + '|' + c] = Date.now(); });
     avisoFlotante('⇄ ' + f.nom + ' y ' + B.nom + ' juegan en ' + catTitulo(cA) + ' · congeladas en ' + catTitulo(c));
     setTimeout(autoPasarPendientes, 300);
+}
+/* Cuántas letras hay que cambiar para pasar de un nombre al otro (Levenshtein). */
+function distNom(a, b) {
+    a = normN(a); b = normN(b);
+    if (a === b) return 0;
+    if (!a || !b) return 99;
+    let m = a.length, n = b.length, prev = [], cur = [];
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+        cur[0] = i;
+        for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        for (let j = 0; j <= n; j++) prev[j] = cur[j];
+    }
+    return prev[n];
+}
+/* El inscrito de la categoría cuyo nombre más se parece al que escribieron (para los
+   casos de «Lui» por «Luis» o «Emeliano Narvaez» por «Emiliano Narváez»). */
+function parecidoEn(rows, nombre, exceptoId) {
+    let mejor = null, d0 = 99;
+    (rows || []).forEach(x => {
+        if (x.id === exceptoId || x.cong) return;
+        let d = distNom(nombre, x.nom);
+        if (d < d0) { d0 = d; mejor = x; }
+    });
+    return (mejor && d0 > 0 && d0 <= 3) ? { row: mejor, d: d0 } : null;
 }
 /* ¿Alguien más de esta categoría sigue teniéndolo como su pareja autorizada? */
 function quienLoRequiere(tid, c, id) {
@@ -4262,6 +4289,61 @@ document.addEventListener('click', async e => {
     if (t.classList.contains('acl-todo')) {
         if (!confirm('¿Marcar todos los casos por aclarar como revisados? Se quita la lista.')) return;
         db.aclarar = []; saveDB(); renderTorneos(); return;
+    }
+    if (t.classList.contains('ins-pjsug')) { await emparejar(tid, id, c, t.dataset.otro); return; }
+    if (t.classList.contains('ins-edpar')) {
+        let r = (perf.ins[tid] || {})[id]; if (!r) return;
+        let act = String(((r.p || {})[c] || {}).par || '');
+        let q = prompt('Nombre de la pareja que escribió «' + (r.nombre || '') + '»:\n\nCorrígelo para que coincida con el nombre del inscrito.', act);
+        if (q === null) return;
+        q = String(q).trim();
+        let otro = q ? filasCat(tid, c).find(x => x.id !== id && normN(x.nom) === normN(q)) : null;
+        let up = {};
+        up['inscripciones/' + tid + '/' + id + '/p/' + c + '/par'] = q || null;
+        if (q) up['inscripciones/' + tid + '/' + id + '/p/' + c + '/sp'] = null;
+        if (otro) { let reg = parseInt(otro.r.reg || 0); up['inscripciones/' + tid + '/' + id + '/p/' + c + '/pr'] = reg > 0 ? String(reg) : null; }
+        try { await nube.api.update(nube.api.ref(nube.rtdb), up); }
+        catch (x) { alert('No se pudo guardar: ' + x.message); return; }
+        avisoFlotante(otro ? '✏ Pareja corregida: coincide con ' + otro.nom : '✏ Nombre de la pareja corregido');
+        return;
+    }
+    if (t.classList.contains('ins-ednom')) {
+        let r = (perf.ins[tid] || {})[id]; if (!r) return;
+        let viejo = String(r.nombre || '');
+        let q = prompt('Nombre con el que quedó inscrito:\n\nSe corrige en su solicitud, en el cuadro y en quienes lo nombraron como pareja.', viejo);
+        if (q === null) return;
+        q = String(q).trim();
+        if (!q || normN(q) === normN(viejo)) return;
+        let up = { ['inscripciones/' + tid + '/' + id + '/nombre']: q };
+        /* a quienes lo escribieron como su pareja se les corrige el texto */
+        let tocados = [];
+        listaIns(tid).forEach(x => {
+            Object.keys(x.r.p || {}).forEach(c2 => {
+                if (normN((x.r.p[c2] || {}).par || '') === normN(viejo)) {
+                    up['inscripciones/' + tid + '/' + x.id + '/p/' + c2 + '/par'] = q;
+                    tocados.push(x.r.nombre);
+                }
+            });
+        });
+        try { await nube.api.update(nube.api.ref(nube.rtdb), up); }
+        catch (x) { alert('No se pudo guardar: ' + x.message); return; }
+        /* y en los cuadros, para no perder marcadores ni horarios */
+        let cambiadas = [];
+        if (tid === db.activo) {
+            let k = claveNom(viejo);
+            categorias.forEach(c2 => {
+                (db.jugadores[c2] || []).forEach((txt, i) => {
+                    if (!txt) return;
+                    let partes = String(txt).split('/').map(z => z.trim()).filter(z => z);
+                    if (!partes.some(z => claveNom(z) === k)) return;
+                    db.jugadores[c2][i] = partes.map(z => claveNom(z) === k ? q : z).join(' / ');
+                    cambiadas.push(c2);
+                });
+            });
+            arreglarCuadros([...new Set(cambiadas)]);
+        }
+        avisoFlotante('✏ ' + viejo + ' → ' + q + (tocados.length ? ' · corregido también en ' + tocados.length + ' solicitud(es)' : ''));
+        return;
     }
     if (t.classList.contains('ins-traerp')) { abrirTraer(tid, id, c); return; }
     if (t.classList.contains('ins-traer')) {
