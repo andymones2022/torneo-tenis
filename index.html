@@ -3433,8 +3433,10 @@ function buscarPareja(tid, c, nombre) {
     }
     return res;
 }
-function htmlAsignar(tid, c, f, rows, k) {
-    if (!perf.listo) return '';
+/* Quiénes pueden ser su pareja: primero los de la rama de la categoría y después los de
+   otra rama que ya estén inscritos en el torneo. Cada uno trae la categoría donde ya está. */
+function candidatosPareja(tid, c, f, k) {
+    if (!perf.listo) return [];
     let miId = (f.pf && f.pf.id) || '';   /* puede no tener perfil: entonces no hay nivel que comparar */
     let mia = miId ? perf.meta[miId] : null, insCat = listaIns(tid).filter(x => x.r.p && x.r.p[c]);
     let usados = new Set(insCat.map(x => perfilDeIns(x.r).id).filter(x => x));
@@ -3458,10 +3460,53 @@ function htmlAsignar(tid, c, f, rows, k) {
             return { i, suRama, otra: otras[i] || '', d: distNivel(mia, perf.meta[i]) };
         })
         .filter(x => x.suRama || x.otra)
-        .sort((x, y) => (x.suRama === y.suRama ? 0 : (x.suRama ? -1 : 1)) || x.d[0] - y.d[0] || x.d[1] - y.d[1] || String(perf.meta[x.i].nombre).localeCompare(perf.meta[y.i].nombre, 'es'))
-        .slice(0, 40);
-    if (!cand.length) return '';
-    return `<div class="mt-1"><select class="ins-asig border rounded p-0.5 text-amber-900 bg-amber-50" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Trae a cualquier jugador con perfil, aunque sea de otra categoría o no esté inscrito; queda inscrito aquí y confirmado como su pareja"><option value="">Traer compañero de otra categoría o de Perfiles…</option>${cand.map(x => `<option value="${x.i}">${esc(perf.meta[x.i].nombre)}${nivelTxt(perf.meta[x.i]) ? ' · ' + esc(nivelTxt(perf.meta[x.i])) : ''}${x.otra ? ' · ya inscrito en ' + esc(x.otra) : ''}${x.suRama ? '' : ' · de otra rama'}</option>`).join('')}</select></div>`;
+        .sort((x, y) => (x.otra && !y.otra ? -1 : (!x.otra && y.otra ? 1 : 0)) || (x.suRama === y.suRama ? 0 : (x.suRama ? -1 : 1)) || x.d[0] - y.d[0] || x.d[1] - y.d[1] || String(perf.meta[x.i].nombre).localeCompare(perf.meta[y.i].nombre, 'es'));
+    return cand;
+}
+function htmlAsignar(tid, c, f, rows, k) {
+    if (!candidatosPareja(tid, c, f, k).length) return '';
+    return `<div class="mt-1"><button class="ins-traerp rounded bg-amber-50 border border-amber-400 text-amber-900 font-bold text-xs px-2 py-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Busca por nombre y trae a cualquier jugador con perfil, aunque sea de otra categoría o rama">🤝 Traer pareja de otra categoría…</button></div>`;
+}
+/* Ventana con buscador para traer pareja: el caso de quien juega en la categoría de arriba
+   y quiere de compañera a alguien de otra categoría o rama. */
+function abrirTraer(tid, id, c) {
+    let T = db.torneos[tid], rows = filasCat(tid, c), f = rows.find(x => x.id === id);
+    if (!T || !f) return;
+    let cand = candidatosPareja(tid, c, f, T.cats[c]);
+    let old = document.getElementById('modal_traer'); if (old) old.remove();
+    let m = document.createElement('div'); m.id = 'modal_traer';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;overflow:auto;padding:12px';
+    m.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:640px;margin:16px auto;padding:16px">
+        <div class="flex items-start gap-2 mb-1"><div><h3 class="text-lg font-bold text-amber-900">🤝 Traer pareja para «${esc(f.nom)}»</h3>
+        <div class="text-xs text-gray-600">${esc(catTitulo(c))} · quien venga de otra categoría queda <b>congelado</b> en la suya durante este torneo</div></div>
+        <button id="tp_close" class="ml-auto bg-gray-200 px-3 py-1 rounded font-bold text-sm">Cerrar</button></div>
+        <input id="tp_q" class="field w-full text-sm my-2" placeholder="🔎 Escribe el nombre o el número de registro…" autocomplete="off">
+        <div id="tp_lista" class="text-sm" style="max-height:60vh;overflow:auto"></div></div>`;
+    document.body.appendChild(m);
+    const fila = x => {
+        let P = perf.meta[x.i], niv = nivelTxt(P);
+        return `<div class="flex items-center gap-2 border-t py-1.5">
+            <div class="flex-1"><b>${esc(P.nombre)}</b>${P.num ? ' <span class="text-gray-500">#' + esc(P.num) + '</span>' : ''}
+            <div class="text-xs text-gray-600">${niv ? esc(niv) : 'sin nivel'}${x.otra ? ' · ya inscrito en <b>' + esc(x.otra) + '</b>' : ' · sin inscripción en el torneo'}${x.suRama ? '' : ' · de otra rama'}</div></div>
+            <button class="tp-go rounded bg-amber-500 text-white px-3 py-1 font-bold text-xs" data-pid="${x.i}">Traer</button></div>`;
+    };
+    const pinta = () => {
+        let q = normN(document.getElementById('tp_q').value || '');
+        let L = cand.filter(x => { let P = perf.meta[x.i]; return !q || normN(P.nombre).indexOf(q) >= 0 || String(P.num || '').indexOf(q) >= 0; });
+        let ins = L.filter(x => x.otra).slice(0, 40), fue = L.filter(x => !x.otra).slice(0, 40);
+        document.getElementById('tp_lista').innerHTML = (!L.length ? '<p class="py-6 text-center text-gray-500">Nadie con ese nombre.</p>' : '')
+            + (ins.length ? `<div class="mt-2 font-bold text-xs text-gray-700">Ya inscritos en este torneo (${ins.length})</div>` + ins.map(fila).join('') : '')
+            + (fue.length ? `<div class="mt-3 font-bold text-xs text-gray-700">Con perfil, aún sin inscripción (${fue.length})</div>` + fue.map(fila).join('') : '');
+    };
+    pinta();
+    document.getElementById('tp_q').addEventListener('input', pinta);
+    document.getElementById('tp_close').onclick = () => m.remove();
+    m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+    document.getElementById('tp_lista').addEventListener('click', async e => {
+        let b = e.target.closest && e.target.closest('.tp-go'); if (!b) return;
+        m.remove(); await asignarCompanero(tid, id, c, b.dataset.pid);
+    });
+    setTimeout(() => { let q = document.getElementById('tp_q'); if (q) q.focus(); }, 60);
 }
 /* Deja a esos inscritos realmente sin pareja: borra el enlace que puso el administrador y
    también el nombre de pareja que el propio jugador escribió en su solicitud. Sin esto la
@@ -4103,6 +4148,7 @@ document.addEventListener('click', async e => {
         if (!confirm('¿Marcar todos los casos por aclarar como revisados? Se quita la lista.')) return;
         db.aclarar = []; saveDB(); renderTorneos(); return;
     }
+    if (t.classList.contains('ins-traerp')) { abrirTraer(tid, id, c); return; }
     if (t.classList.contains('ins-traer')) {
         if (t.dataset.pid) await asignarCompanero(tid, id, c, t.dataset.pid);
         return;
