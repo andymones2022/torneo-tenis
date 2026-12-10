@@ -105,6 +105,8 @@
             table.tor-tab td[data-l]:before { content: attr(data-l); display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; font-weight: 700; margin-bottom: 2px; }
             table.tor-tab td[data-l="Acciones"] .tor-btn, table.tor-tab td[data-l="Resultados"] .tor-btn { display: inline-block; margin: 0 4px 6px 0; padding: 8px 12px; font-size: 13px; }
         }
+        body.kiosko > *:not(#kiosko) { display: none !important; }
+        body.kiosko { background: #f1f5f9; }
         @media print { #cab_extra, #resumen_cards, #nav_app { display: none !important; } }
     
 .grupo-input{background:transparent;border:0;border-bottom:2px dashed #16a34a;font:inherit;color:inherit;text-align:center;min-width:2ch;padding:0;outline:none}
@@ -155,6 +157,8 @@
         <button id="btn_Perfiles" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Perfiles')">🪪 Perfiles</button>
         <button id="btn_Jugadores" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Jugadores')">👥 Jugadores</button>
  <button id="btn_Programacion" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Programacion')">📅 Programación</button>
+        <button id="btn_Resultados" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Resultados')" title="Los marcadores de todas las categorías conforme se capturan">📣 Resultados</button>
+        <button id="btn_Posiciones" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Posiciones')" title="Las tablas de todas las categorías en una sola pantalla">🏅 Posiciones</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
         <button id="btn_Capturistas" class="solo-admin solo-nube tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Capturistas')">🔐 Capturistas <span id="badge_pend" class="bg-red-600 text-white text-xs font-bold rounded-full px-2" style="display:none"></span></button>
 <span id="tabs-cats" style="display:contents"></span>
@@ -221,6 +225,8 @@
 
     <!-- Pestaña Programación de horarios y asignación de canchas -->
     <div id="tab_Programacion" class="tab-content"></div>
+    <div id="tab_Resultados" class="tab-content"></div>
+    <div id="tab_Posiciones" class="tab-content"></div>
     <div id="tab_Simulador" class="tab-content"></div>
     <div id="tab_Inicio" class="tab-content"></div>
 
@@ -622,6 +628,10 @@ function tabActiva() { return document.querySelector('.tab-content.active').id.r
 
 /* Botones de las categorías del torneo en operación, y título de la página */
 function pintarTabs() {
+    pintarKiosko();
+    let _a = tabActiva();
+    if (_a === 'Resultados') renderResultados();
+    if (_a === 'Posiciones') renderPosiciones();
     if (_inscSig && _inscSig !== inscFirma() && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('nombres-input'))) renderInscripciones();
     let act = tabActiva(), activas = catsActivas();
     document.getElementById('tabs-cats').innerHTML = activas.map(c =>
@@ -1523,6 +1533,8 @@ function openTab(tabName) {
     if (tabName === 'Perfiles') renderPerfiles();
     if (tabName === 'Capturistas') pintarCapturistas();
     if (tabName === 'Programacion') renderProg();
+    if (tabName === 'Resultados') renderResultados();
+    if (tabName === 'Posiciones') renderPosiciones();
     if (tabName === 'Simulador') renderSimulador();
     if (tabName === 'Inicio') renderInicio();
     marcarNavApp();
@@ -5394,6 +5406,11 @@ document.addEventListener('click', e => {
     }
     if (t.classList.contains('seed-reset')) { db.siembra[t.dataset.cat] = null; saveDB(); updateStandings(t.dataset.cat); return; }
     if (t.classList.contains('cap-btn')) { accionCapturista(t.dataset.acc, t.dataset.uid); return; }
+    if (t.classList.contains('abrir-vista')) {
+        let v = t.dataset.v;
+        abrirEnlace(location.pathname + '?v=' + v, true, 'vista_' + v);
+        return;
+    }
     if (t.classList.contains('cong-ver')) {
         try { localStorage.setItem('tm_vercong', verCong() ? '0' : '1'); } catch (e) {}
         let c = t.dataset.cat; buildCategoriasDOM(c); updateStandings(c); return;
@@ -5484,7 +5501,89 @@ document.getElementById('cat-tabs').innerHTML = categorias.map(c => `<div id="ta
 pintarTabs();
 renderInscripciones();
 if (nube.activa) iniciarNube();
+setTimeout(arrancarKiosko, 0);
 
+/* ---------- Resultados y tablas de todas las categorías ---------- */
+/* Todos los partidos de grupos con marcador, de todas las categorías. */
+function listaResultados() {
+    let out = [];
+    catsActivas().forEach(cat => {
+        let info = computeCat(cat); if (!info.N) return;
+        let modo = info.fmt.g;
+        info.groups.forEach((g, gi) => {
+            for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+                let key = pairKey(g[i], g[j]), txt = String(((db.scores[cat] || {})[key]) || '').trim();
+                if (!txt) continue;
+                let res = parseModo(modo, txt), h = (db.horario[cat] || {})[key] || {};
+                out.push({ cat, grupo: gNombre(cat, gi), a: g[i].name, b: g[j].name, txt, w: res.w, wo: !!res.wo, d: h.d || '', hr: h.h || '', cancha: h.c || '' });
+            }
+        });
+    });
+    return out.sort((x, y) => String((y.d || '') + ' ' + (y.hr || '')).localeCompare((x.d || '') + ' ' + (x.hr || '')) || String(x.cat).localeCompare(y.cat));
+}
+function htmlBotonVista(v) {
+    return `<button class="abrir-vista rounded bg-gray-200 hover:bg-gray-300 px-3 py-1 text-xs font-bold" data-v="${v}" title="Se abre en otra ventana, para dejarla puesta en una pantalla">⧉ Abrir en otra ventana</button>`;
+}
+function fechaCorta(d) { if (!d) return ''; let p = String(d).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : String(d); }
+function htmlResultados(kiosko) {
+    let L = listaResultados(), T = (db.ajustes.torneo || '').trim() || 'Torneo';
+    let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
+        <h2 class="text-xl font-bold text-green-700">📣 Resultados${kiosko ? ' · ' + esc(T) : ''}</h2>
+        <span class="text-sm text-gray-500">${L.length} partido(s) con marcador</span>
+        ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : '<span class="ml-auto"></span>' + htmlBotonVista('resultados')}</div>`;
+    if (!L.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">Todavía no hay marcadores capturados.</p></div>`;
+    return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}
+        <div class="overflow-x-auto"><table class="w-full text-sm border-collapse">
+        <thead><tr class="bg-gray-100 text-gray-600 text-left"><th class="p-1 border">Categoría</th><th class="p-1 border">Grupo</th><th class="p-1 border">Partido</th><th class="p-1 border">Marcador</th><th class="p-1 border">Cuándo</th></tr></thead><tbody>
+        ${L.map(r => `<tr class="border-b">
+            <td class="p-1 border whitespace-nowrap">${esc(catTitulo(r.cat))}</td>
+            <td class="p-1 border whitespace-nowrap">${esc(r.grupo)}</td>
+            <td class="p-1 border"><span class="${r.w === 1 ? 'font-bold text-green-800' : ''}">${esc(r.a)}</span> <span class="text-gray-400">vs</span> <span class="${r.w === 2 ? 'font-bold text-green-800' : ''}">${esc(r.b)}</span></td>
+            <td class="p-1 border whitespace-nowrap font-mono">${esc(r.txt)}${r.wo ? ' <span class="text-xs text-gray-500">(WO)</span>' : ''}</td>
+            <td class="p-1 border whitespace-nowrap text-xs text-gray-600">${esc([fechaCorta(r.d), r.hr, r.cancha].filter(x => x).join(' · ')) || '—'}</td></tr>`).join('')}
+        </tbody></table></div></div>`;
+}
+function htmlPosiciones(kiosko) {
+    let T = (db.ajustes.torneo || '').trim() || 'Torneo', bloques = [];
+    catsActivas().forEach(cat => {
+        let info = computeCat(cat); if (!info.N || !info.tables.length) return;
+        info.tables.forEach((t, gi) => {
+            bloques.push(`<div class="bg-white rounded shadow border-t-4 border-green-600 p-2">
+                <div class="font-bold text-green-800 text-sm mb-1">${esc(catTitulo(cat))}${info.numGroups > 1 ? ' · ' + esc(gNombre(cat, gi)) : ''}</div>
+                <table class="w-full text-xs border-collapse"><thead><tr class="text-gray-500 text-left"><th class="p-0.5">#</th><th class="p-0.5">Jugador</th><th class="p-0.5 text-center">PJ</th><th class="p-0.5 text-center">PG</th><th class="p-0.5 text-center">%</th></tr></thead><tbody>
+                ${t.stats.map((j, i) => `<tr class="border-t ${i === 0 && t.played ? 'bg-green-50 font-bold' : ''}">
+                    <td class="p-0.5 text-gray-500">${i + 1}</td><td class="p-0.5">${esc(j.nombre)}${j.baja ? ' <span class="text-[10px] text-red-600">baja</span>' : ''}</td>
+                    <td class="p-0.5 text-center">${j.pj}</td><td class="p-0.5 text-center">${j.pg}</td><td class="p-0.5 text-center">${Math.round(j.pct || 0)}%</td></tr>`).join('')}
+                </tbody></table></div>`);
+        });
+    });
+    let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
+        <h2 class="text-xl font-bold text-green-700">🏅 Tablas de posiciones${kiosko ? ' · ' + esc(T) : ''}</h2>
+        <span class="text-sm text-gray-500">${bloques.length} tabla(s)</span>
+        ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : '<span class="ml-auto"></span>' + htmlBotonVista('posiciones')}</div>`;
+    if (!bloques.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">Todavía no hay categorías con jugadores suficientes.</p></div>`;
+    return `<div>${cab}<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${bloques.join('')}</div></div>`;
+}
+function renderResultados() { let d = document.getElementById('tab_Resultados'); if (d) d.innerHTML = htmlResultados(false); }
+function renderPosiciones() { let d = document.getElementById('tab_Posiciones'); if (d) d.innerHTML = htmlPosiciones(false); }
+/* Pantalla sola (?v=resultados o ?v=posiciones), para dejarla puesta en un monitor */
+var VISTA = '';   /* var: pintarTabs() puede correr antes de llegar aquí */
+function pintarKiosko() {
+    if (!VISTA) return;
+    let d = document.getElementById('kiosko'); if (!d) return;
+    d.innerHTML = (VISTA === 'resultados' ? htmlResultados(true) : htmlPosiciones(true));
+}
+function arrancarKiosko() {
+    let v = '';
+    try { v = (new URLSearchParams(location.search).get('v') || '').toLowerCase(); } catch (e) { v = ''; }
+    if (v !== 'resultados' && v !== 'posiciones') return;
+    VISTA = v;
+    document.body.classList.add('kiosko');
+    let d = document.createElement('div'); d.id = 'kiosko'; d.className = 'p-3';
+    document.body.appendChild(d);
+    pintarKiosko();
+    setInterval(pintarKiosko, 60000);
+}
 /* ---------- Vistas (clásica / tipo app), QR visible, inicio y resumen ---------- */
 function ctxSitio() { return { titulo: 'Sigue el torneo', sub: 'Escanea con la cámara del celular para ver resultados, cuadros y horarios.', url: urlBase(), archivo: 'qr-torneo.png',
     cartel: { titulo: '🎾 Sigue el torneo en tu celular', sub: (db.ajustes.torneo || '').trim() || 'Torneos de Tenis', url: urlBase(), nota: 'Escanea el código con la cámara de tu celular para ver resultados, cuadros y horarios en vivo.' } }; }
@@ -5588,7 +5687,8 @@ function menuApp(k) {
         } else if (nube.activa && !nube.user) {
             it.push(['<b>🔑 Entrar como administrador o capturista</b><br><span class="text-xs text-gray-500">Para autorizar inscripciones, emparejar y capturar</span>', 'cerrarSheet();abrirLogin()']);
         }
-        it.push(['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
+        it.push(['📣 Resultados', "irTab('Resultados')"], ['🏅 Tablas de posiciones', "irTab('Posiciones')"],
+            ['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
         if (window.pwaPuedeInstalar && pwaPuedeInstalar()) it.unshift(['📲 Instalar la app en este dispositivo', 'cerrarSheet();pwaInstalar()']);
         it.push(['🧾 Resumen PDF', 'cerrarSheet();resumenPDF()'], ['🖥 Cambiar a vista clásica (todo en pantalla)', "cerrarSheet();setVista('clasica')"]);
         if (nube.activa && nube.user) it.push(['🚪 Salir de la cuenta <span class="text-xs text-gray-500">(' + esc(nube.user.email || '') + ')</span>', 'cerrarSheet();document.getElementById("btn_logout").click()']);
