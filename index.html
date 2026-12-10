@@ -3113,7 +3113,7 @@ function cambiosEstado(tid, id, c, v) {
     let g0 = gestDe(tid, id, c), cambios = { e: v };
     if ((v === 'R' || v === 'L') && !String(g0.nota || '').trim()) {
         let q = prompt(v === 'R'
-            ? '¿Por qué se rechaza esta solicitud?\n\nEl jugador la ve al consultar su folio y va en el mensaje de WhatsApp.'
+            ? '¿Por qué se rechaza esta solicitud?\n\nEl jugador la ve al consultar su folio y va en el mensaje de WhatsApp.\n\nSi lo único que pasa es que se inscribió en la categoría equivocada, cancela esto y usa «⇄ cambiar de categoría» en este mismo renglón.'
             : '¿Por qué queda en lista de espera?\n\nEl jugador la ve al consultar su folio y va en el mensaje de WhatsApp.', '');
         if (q === null) return null;
         if (String(q).trim()) cambios.nota = String(q).trim();
@@ -3380,7 +3380,8 @@ function htmlInscripciones(tid) {
                     <td class="p-1 border" data-l="Método de pago"><select class="ins-mt border rounded p-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}"><option value="">—</option>${['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map(v => opt(v, v, f.g.mt)).join('')}</select></td>
                     <td class="p-1 border" data-l="Pago"><span class="rounded px-1 font-bold ${ep[1]}">${ep[0]}</span>${f.g.fp ? `<div class="text-gray-500">${esc(f.g.fp)}</div>` : ''}${e === 'C' ? (tid !== db.activo ? '<div class="text-amber-700 font-bold" title="Pon este torneo en operación (calendario) y pulsa Pasar confirmados">⚠ torneo no en operación: aún no está en grupos</div>' : (lugarEnLista(c, f) >= 0 ? `<div class="text-green-700">✔ en grupos · lugar ${lugarEnLista(c, f) + 1}</div>` : `<div class="text-red-700 font-bold">⚠ no está en grupos</div><button class="ins-pasar rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-t="${tid}" data-id="${f.id}" data-c="${c}">Pasar ahora</button>`)) : ''}${dupNombre(rows, f) ? `<div class="text-red-700 font-bold">⚠ nombre repetido</div><div class="text-gray-600 text-[11px]">recibida ${fechaIns(f.r)} · folio ${folioDe(f.id)}</div><button class="ins-borrar rounded bg-red-600 text-white px-2 py-0.5 font-bold mt-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra esta solicitud completa; la otra con el mismo nombre no se toca">🗑 Borrar esta solicitud</button>` : ''}</td>
                     <td class="p-1 border whitespace-nowrap" data-l="Acciones">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button>
-                    <div class="mt-1 flex flex-wrap gap-2 items-center">${(() => { let oc = catRealCongelada(tid, f.id, c); return oc ? `<button class="ins-volver rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Sale de esta categoría y se descongela en la suya">↩ regresar a ${esc(catTitulo(oc))}</button>` : ''; })()}
+                    <div class="mt-1 flex flex-wrap gap-2 items-center">${cats.length > 1 ? `<select class="ins-mover border rounded text-[11px] px-1 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Se inscribió en la categoría equivocada o lo invitan a otra"><option value="">⇄ cambiar de categoría…</option>${cats.filter(c2 => c2 !== c).map(c2 => `<option value="${c2}">a ${esc(catTitulo(c2))}</option>`).join('')}</select>` : ''}
+                    ${(() => { let oc = catRealCongelada(tid, f.id, c); return oc ? `<button class="ins-volver rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Sale de esta categoría y se descongela en la suya">↩ regresar a ${esc(catTitulo(oc))}</button>` : ''; })()}
                     ${Object.keys(f.r.p || {}).length > 1 ? `<button class="ins-del text-red-700 text-[11px] underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Quitar sólo esta categoría; el jugador sigue inscrito en las demás">✕ quitar categoría</button>` : ''}
                     <button class="ins-borrar text-red-700 text-[11px] font-bold underline" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Borra al jugador de este torneo: todas sus categorías, su pareja queda libre y sale del cuadro">🗑 borrar jugador</button></div></td></tr>`;
             }).join('')}</tbody></table></div></div>`;
@@ -3641,6 +3642,44 @@ function catCongeladaCuadro(tid, id, c) {
 }
 /* La categoría real de un jugador prestado a «c», por la marca de su inscripción o por el cuadro */
 function catRealCongelada(tid, id, c) { return catCongeladaPor(tid, id, c) || catCongeladaCuadro(tid, id, c); }
+/* Cambia a un jugador de categoría: se lleva su estado y lo pagado, suelta a su pareja
+   en la que deja y sale de ese cuadro. Sirve cuando se inscribió en la equivocada o
+   cuando lo invitan de una categoría mayor. */
+async function moverCategoria(tid, id, cDe, cA) {
+    let T = db.torneos[tid], r = (perf.ins[tid] || {})[id];
+    if (!T || !r || !cA || cA === cDe || !(T.cats && T.cats[cA] && T.cats[cA].on)) return;
+    let rows = filasCat(tid, cDe), f = rows.find(x => x.id === id), nom = (f && f.nom) || r.nombre || '';
+    let B = f ? (f.g.pj ? rows.find(x => x.id === f.g.pj) : (f.par && f.par.row ? f.par.row : null)) : null;
+    let g = gestDe(tid, id, cDe), e0 = g.e || 'S', eN = (e0 === 'R') ? 'S' : e0;
+    let M = modPrueba(T.cats[cA]), yaEsta = !!(r.p || {})[cA];
+    let txt = '¿Cambiar a «' + nom + '» de «' + catTitulo(cDe) + '» a «' + catTitulo(cA) + '»?';
+    if (yaEsta) txt += '\n\nYa tenía solicitud en ' + catTitulo(cA) + ': se conserva esa y sólo se quita la de ' + catTitulo(cDe) + '.';
+    else {
+        txt += '\n\nSe lleva su estado (' + (ESTADOS_INS[eN] || eN) + ') y lo que tenga pagado.';
+        if (M !== 'S') txt += '\nEntra buscando compañero: la pareja no se traslada.';
+    }
+    if (B) txt += '\n\n«' + B.nom + '» queda sin pareja en ' + catTitulo(cDe) + '.';
+    if (e0 === 'R') txt += '\n\nVenía rechazada, así que en la nueva categoría queda «Por revisar».';
+    if (!confirm(txt)) return;
+    let up = {};
+    up['inscripciones/' + tid + '/' + id + '/p/' + cDe] = null;
+    up['gest/' + tid + '/' + id + '/' + cDe] = null;
+    if (!yaEsta) {
+        up['inscripciones/' + tid + '/' + id + '/p/' + cA] = (M === 'S') ? { m: M } : { m: M, sp: true };
+        let gn = { e: eN };
+        /* la nota era el motivo del rechazo en la otra categoría: no se arrastra */
+        ['m', 'ab', 'mt'].concat(e0 === 'R' ? [] : ['nota']).forEach(k2 => { if (g[k2] !== undefined && g[k2] !== null && g[k2] !== '') gn[k2] = g[k2]; });
+        up['gest/' + tid + '/' + id + '/' + cA] = gn;
+    }
+    if (B) Object.assign(up, updSoltar(tid, cDe, [B.id]));
+    try { await nube.api.update(nube.api.ref(nube.rtdb), up); }
+    catch (x) { alert('No se pudo cambiar de categoría: ' + x.message); return; }
+    if (tid === db.activo && quitarNombreDeCuadro(nom, cDe, 'cambió a ' + catTitulo(cA))) arreglarCuadros([cDe]);
+    _miCambio[tid + '|' + id + '|' + cA] = Date.now();
+    if (B) _miCambio[tid + '|' + B.id + '|' + cDe] = Date.now();
+    avisoFlotante('⇄ ' + nom + ': de ' + catTitulo(cDe) + ' a ' + catTitulo(cA));
+    setTimeout(autoPasarPendientes, 300);
+}
 /* ¿Alguien más de esta categoría sigue teniéndolo como su pareja autorizada? */
 function quienLoRequiere(tid, c, id) {
     let o = filasCat(tid, c).find(x => x.id !== id && x.g.pj === id && (x.g.e || 'S') !== 'R');
@@ -3994,6 +4033,11 @@ document.addEventListener('change', async e => {
             }
         }
         setTimeout(autoPasarPendientes, 50); return;
+    }
+    if (t.classList.contains('ins-mover')) {
+        let cA = t.value; t.value = '';
+        if (cA) await moverCategoria(tid, id, c, cA);
+        return;
     }
     if (t.classList.contains('ins-nota')) { await gestSet(tid, id, c, { nota: String(t.value || '').trim() }); avisoFlotante('✍ Nota guardada'); return; }
     if (t.classList.contains('ins-m')) { await gestSet(tid, id, c, { m: t.value === '' ? null : parseFloat(t.value) }); return; }
