@@ -3418,12 +3418,11 @@ function htmlInscripciones(tid) {
                     <td class="p-1 border whitespace-nowrap" data-l="Acciones">${e !== 'C' ? `<button class="ins-ok rounded bg-green-600 text-white px-2 py-0.5 font-bold mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Confirma la inscripción y lo pasa a su categoría y grupos">✔ Aceptar</button>` : ''}<button class="ins-rec underline text-blue-700 mr-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Recibo / comprobante de pago">🧾 Recibo</button><button class="ins-wa underline text-green-700" data-t="${tid}" data-id="${f.id}" data-c="${c}">WhatsApp</button>
                     <div class="mt-1 flex flex-wrap gap-2 items-center">${(() => {
                         let otras = cats.filter(c2 => c2 !== c); if (!otras.length) return '';
-                        let enPareja = !!(f.g.pj || (f.par && f.par.row));
-                        let dobles = otras.filter(c2 => modPrueba(T.cats[c2]) !== 'S');
+                        let dobles = (M !== 'S') ? otras.filter(c2 => modPrueba(T.cats[c2]) !== 'S') : [];
                         return `<select class="ins-mover border rounded text-[11px] px-1 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Se inscribió en la categoría equivocada, lo invitan a otra, o la pareja completa se va a otra categoría">
                             <option value="">⇄ cambiar de categoría…</option>
                             <optgroup label="Sólo a él/ella (se cambia de categoría)">${otras.map(c2 => `<option value="S|${c2}">a ${esc(catTitulo(c2))}</option>`).join('')}</optgroup>
-                            ${enPareja && dobles.length ? `<optgroup label="A los dos, como pareja (quedan congelados aquí)">${dobles.map(c2 => `<option value="P|${c2}">la pareja a ${esc(catTitulo(c2))}</option>`).join('')}</optgroup>` : ''}
+                            ${dobles.length ? `<optgroup label="A los dos, como pareja (quedan congelados aquí)">${dobles.map(c2 => `<option value="P|${c2}">la pareja completa a ${esc(catTitulo(c2))}</option>`).join('')}</optgroup>` : ''}
                         </select>`;
                     })()}
                     ${(() => { let oc = catRealCongelada(tid, f.id, c); return oc ? `<button class="ins-volver rounded bg-amber-100 border border-amber-400 text-amber-900 text-[11px] font-bold px-2 py-0.5" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Sale de esta categoría y se descongela en la suya">↩ regresar a ${esc(catTitulo(oc))}</button>` : ''; })()}
@@ -3795,7 +3794,10 @@ async function llevarPareja(tid, id, c, cA) {
     let T = db.torneos[tid]; if (!T || !cA || cA === c || !(T.cats && T.cats[cA] && T.cats[cA].on)) return;
     let rows = filasCat(tid, c), f = rows.find(x => x.id === id); if (!f) return;
     let B = f.g.pj ? rows.find(x => x.id === f.g.pj) : (f.par && f.par.row ? f.par.row : null);
-    if (!B) { alert('Primero hay que emparejar a los dos en ' + catTitulo(c) + '.\n\nDespués ya se puede llevar la pareja completa a otra categoría.'); return; }
+    if (!B) {
+        alert('«' + f.nom + '» todavía no tiene pareja en ' + catTitulo(c) + '.\n\n1) Primero emparejar a las dos aquí, con «Emparejar con…» en este mismo renglón.\n2) Luego vuelve a elegir «la pareja completa a ' + catTitulo(cA) + '».');
+        return;
+    }
     let M = modPrueba(T.cats[cA]);
     if (M === 'S') { alert(catTitulo(cA) + ' es de individuales: ahí no cabe una pareja.'); return; }
     if ((f.r.p || {})[cA] || (B.r.p || {})[cA]) { alert('Alguno de los dos ya tiene solicitud en ' + catTitulo(cA) + '.'); return; }
