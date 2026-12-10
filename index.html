@@ -2945,7 +2945,17 @@ function reciboDePago(tid, id) {
 }
 const SE_BUSCA_TXT = 'buscando compañero';
 function cuotaTxt(T) { return T && parseFloat(T.coop) > 0 ? '$' + Number(T.coop).toLocaleString('es-MX') + (T.coopNota ? ' ' + T.coopNota : '') : ''; }
-function cierreVencido(T) { if (!T || !T.cierre) return false; let d = new Date(T.cierre); return !isNaN(d) && d < new Date(); }
+/* El día del cierre cuenta completo y en la hora de aquí: una fecha suelta como
+   «2026-12-15» el navegador la lee como medianoche UTC, que en México es la tarde
+   del día 14, y las inscripciones se cerraban un día antes de tiempo. */
+function cierreVencido(T) {
+    if (!T || !T.cierre) return false;
+    let p = String(T.cierre).slice(0, 10).split('-');
+    let fin = (p.length === 3 && p.every(x => /^\d+$/.test(x)))
+        ? new Date(+p[0], +p[1] - 1, +p[2], 23, 59, 59, 999)
+        : new Date(T.cierre);
+    return !isNaN(fin) && fin < new Date();
+}
 function insAbierta(T) { return !!T && T.estado === 'Inscripciones abiertas' && !cierreVencido(T); }
 function pesos(n) { return '$' + Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 }); }
 
@@ -3179,8 +3189,9 @@ function espejoIns() {
 function htmlAvisoCerrado(tid, T) {
     if (!T || insAbierta(T)) return '';
     let venc = cierreVencido(T), motivo = venc
-        ? 'la fecha de cierre ya pasó (' + new Date(T.cierre).toLocaleDateString('es-MX') + ')'
+        ? 'la fecha de cierre ya pasó (' + esc(String(T.cierre).slice(0, 10)) + ')'
         : 'el torneo está en «' + esc(T.estado || 'sin estado') + '», no en «Inscripciones abiertas»';
+    motivo += '. <span class="text-gray-600">Estado: <b>' + esc(T.estado || '—') + '</b> · cierre: <b>' + (T.cierre ? esc(String(T.cierre).slice(0, 10)) : 'sin fecha') + '</b></span>';
     return `<div class="border-l-4 border-red-500 bg-red-50 rounded p-2 mb-2 text-xs">
         <div class="font-bold text-red-800">⚠ El formulario en línea no acepta inscripciones: ${motivo}.</div>
         <div class="text-gray-700">Los jugadores ven «Por ahora no hay torneos con inscripciones abiertas».
