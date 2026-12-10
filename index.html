@@ -3463,8 +3463,21 @@ function candidatosPareja(tid, c, f, k) {
         .sort((x, y) => (x.otra && !y.otra ? -1 : (!x.otra && y.otra ? 1 : 0)) || (x.suRama === y.suRama ? 0 : (x.suRama ? -1 : 1)) || x.d[0] - y.d[0] || x.d[1] - y.d[1] || String(perf.meta[x.i].nombre).localeCompare(perf.meta[y.i].nombre, 'es'));
     return cand;
 }
+/* Inscritos en otras categorías del torneo que todavía no registraron su perfil de
+   jugador: no están en Perfiles, pero sí en el torneo, y se pueden traer igual. */
+function candidatosSinPerfil(tid, c, f) {
+    let T = db.torneos[tid]; if (!T) return [];
+    return listaIns(tid).filter(x => {
+        if (x.id === f.id || perfilDeIns(x.r).id) return false;
+        if ((x.r.p || {})[c]) return false;   /* ya está en esta categoría */
+        return Object.keys(x.r.p || {}).some(c2 => T.cats && T.cats[c2] && T.cats[c2].on);
+    }).map(x => {
+        let c2 = Object.keys(x.r.p || {}).find(k2 => T.cats[k2] && T.cats[k2].on) || '';
+        return { insId: x.id, nom: x.r.nombre || '', reg: x.r.reg || '', otra: c2 ? catTitulo(c2) : '', sinPerfil: true };
+    }).sort((a, b) => String(a.nom).localeCompare(b.nom, 'es'));
+}
 function htmlAsignar(tid, c, f, rows, k) {
-    if (!candidatosPareja(tid, c, f, k).length) return '';
+    if (!candidatosPareja(tid, c, f, k).length && !candidatosSinPerfil(tid, c, f).length) return '';
     return `<div class="mt-1"><button class="ins-traerp rounded bg-amber-50 border border-amber-400 text-amber-900 font-bold text-xs px-2 py-1" data-t="${tid}" data-id="${f.id}" data-c="${c}" title="Busca por nombre y trae a cualquier jugador con perfil, aunque sea de otra categoría o rama">🤝 Traer pareja de otra categoría…</button></div>`;
 }
 /* Ventana con buscador para traer pareja: el caso de quien juega en la categoría de arriba
@@ -3472,7 +3485,7 @@ function htmlAsignar(tid, c, f, rows, k) {
 function abrirTraer(tid, id, c) {
     let T = db.torneos[tid], rows = filasCat(tid, c), f = rows.find(x => x.id === id);
     if (!T || !f) return;
-    let cand = candidatosPareja(tid, c, f, T.cats[c]);
+    let cand = candidatosPareja(tid, c, f, T.cats[c]), sinP = candidatosSinPerfil(tid, c, f);
     let old = document.getElementById('modal_traer'); if (old) old.remove();
     let m = document.createElement('div'); m.id = 'modal_traer';
     m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;overflow:auto;padding:12px';
@@ -3490,12 +3503,18 @@ function abrirTraer(tid, id, c) {
             <div class="text-xs text-gray-600">${niv ? esc(niv) : 'sin nivel'}${x.otra ? ' · ya inscrito en <b>' + esc(x.otra) + '</b>' : ' · sin inscripción en el torneo'}${x.suRama ? '' : ' · de otra rama'}</div></div>
             <button class="tp-go rounded bg-amber-500 text-white px-3 py-1 font-bold text-xs" data-pid="${x.i}">Traer</button></div>`;
     };
+    const filaSP = x => `<div class="flex items-center gap-2 border-t py-1.5">
+            <div class="flex-1"><b>${esc(x.nom)}</b>${x.reg ? ' <span class="text-gray-500">#' + esc(x.reg) + '</span>' : ''}
+            <div class="text-xs text-gray-600">${x.otra ? 'inscrito en <b>' + esc(x.otra) + '</b>' : 'inscrito en el torneo'} · <span class="text-amber-800">aún sin perfil de jugador</span></div></div>
+            <button class="tp-go rounded bg-amber-500 text-white px-3 py-1 font-bold text-xs" data-ins="${x.insId}">Traer</button></div>`;
     const pinta = () => {
         let q = normN(document.getElementById('tp_q').value || '');
         let L = cand.filter(x => { let P = perf.meta[x.i]; return !q || normN(P.nombre).indexOf(q) >= 0 || String(P.num || '').indexOf(q) >= 0; });
+        let S = sinP.filter(x => !q || normN(x.nom).indexOf(q) >= 0 || String(x.reg || '').indexOf(q) >= 0);
         let ins = L.filter(x => x.otra).slice(0, 40), fue = L.filter(x => !x.otra).slice(0, 40);
-        document.getElementById('tp_lista').innerHTML = (!L.length ? '<p class="py-6 text-center text-gray-500">Nadie con ese nombre.</p>' : '')
+        document.getElementById('tp_lista').innerHTML = (!L.length && !S.length ? '<p class="py-6 text-center text-gray-500">Nadie con ese nombre.</p>' : '')
             + (ins.length ? `<div class="mt-2 font-bold text-xs text-gray-700">Ya inscritos en este torneo (${ins.length})</div>` + ins.map(fila).join('') : '')
+            + (S.length ? `<div class="mt-3 font-bold text-xs text-gray-700">Inscritos en el torneo, aún sin perfil (${S.length})</div>` + S.map(filaSP).join('') : '')
             + (fue.length ? `<div class="mt-3 font-bold text-xs text-gray-700">Con perfil, aún sin inscripción (${fue.length})</div>` + fue.map(fila).join('') : '');
     };
     pinta();
@@ -3504,7 +3523,7 @@ function abrirTraer(tid, id, c) {
     m.addEventListener('click', e => { if (e.target === m) m.remove(); });
     document.getElementById('tp_lista').addEventListener('click', async e => {
         let b = e.target.closest && e.target.closest('.tp-go'); if (!b) return;
-        m.remove(); await asignarCompanero(tid, id, c, b.dataset.pid);
+        m.remove(); await asignarCompanero(tid, id, c, b.dataset.pid || '', b.dataset.ins || '');
     });
     setTimeout(() => { let q = document.getElementById('tp_q'); if (q) q.focus(); }, 60);
 }
@@ -3776,9 +3795,20 @@ async function deshacerPareja(tid, id, c) {
         : 'Pareja deshecha · pulsa «Pasar confirmados a las categorías» para actualizar el cuadro');
     setTimeout(autoPasarPendientes, 300);
 }
-async function asignarCompanero(tid, id, c, pid) {
-    let T = db.torneos[tid], m = perf.meta[pid], f = filasCat(tid, c).find(x => x.id === id); if (!T || !m || !f) return;
-    let M = modPrueba(T.cats[c]), existente = listaIns(tid).find(z => perfilDeIns(z.r).id === pid);
+async function asignarCompanero(tid, id, c, pid, insId) {
+    let T = db.torneos[tid], f = filasCat(tid, c).find(x => x.id === id); if (!T || !f) return;
+    let m, existente;
+    if (insId) {
+        /* Está inscrito en el torneo pero todavía no registró su perfil de jugador */
+        let r0 = (perf.ins[tid] || {})[insId]; if (!r0) return;
+        existente = { id: insId, r: r0 };
+        m = { nombre: r0.nombre, nac: r0.nac, sexo: r0.sexo, tel: r0.tel };
+        pid = r0.pid || '';
+    } else {
+        m = perf.meta[pid]; if (!m) return;
+        existente = listaIns(tid).find(z => perfilDeIns(z.r).id === pid);
+    }
+    let M = modPrueba(T.cats[c]);
     const PRU = { S: 'singles', D: 'dobles', M: 'mixtos' };
     /* Cada jugador juega una sola categoría de cada prueba (así lo pide el formulario de
        inscripción: «Dobles, puedes elegir una»). Si ya está en otra de la misma prueba,
@@ -3806,7 +3836,11 @@ async function asignarCompanero(tid, id, c, pid) {
         _miCambio[tid + '|' + existente.id + '|' + otraC] = Date.now();
     }
     if (existente) up['inscripciones/' + tid + '/' + nid + '/p/' + c] = x;
-    else up['inscripciones/' + tid + '/' + nid] = { ts: Date.now(), aut: true, adm: true, pid, nombre: m.nombre, nac: m.nac || '2000-01-01', sexo: m.sexo || '', tel: m.tel || '-', p: { [c]: x } };
+    else {
+        let nuevo = { ts: Date.now(), aut: true, adm: true, nombre: m.nombre, nac: m.nac || '2000-01-01', sexo: m.sexo || '', tel: m.tel || '-', p: { [c]: x } };
+        if (pid) nuevo.pid = pid;
+        up['inscripciones/' + tid + '/' + nid] = nuevo;
+    }
     try { await nube.api.update(nube.api.ref(nube.rtdb), up); }
     catch (e) {
         alert(/permission/i.test(e.message || '')
