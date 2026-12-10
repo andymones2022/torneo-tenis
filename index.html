@@ -422,11 +422,22 @@ function getNumGroups(N, cfg) {
     if (N <= 42) return 7; return 8;
 }
 
-function getActivos(d, cat) {
+/* Los congelados juegan este torneo en otra categoría: aquí no ocupan lugar en los
+   grupos, en la tabla ni en la programación. conCong = true los incluye (para las
+   pantallas donde sí hay que verlos, como la captura de nombres). */
+function getActivos(d, cat, conCong) {
+    let b = (d && d.bajas && d.bajas[cat]) || {};
     return d.jugadores[cat]
         .map((n, i) => ({ name: String(n || '').trim(), slot: i }))
-        .filter(p => p.name !== '');
+        .filter(p => p.name !== '' && (conCong || !(b[p.slot] === 'cong' || b[p.slot] === 'congi')));
 }
+/* Los congelados de una categoría: {slot, name} */
+function listaCongelados(cat) {
+    let b = (db.bajas && db.bajas[cat]) || {};
+    return (db.jugadores[cat] || []).map((n, i) => ({ name: String(n || '').trim(), slot: i }))
+        .filter(p => p.name && (b[p.slot] === 'cong' || b[p.slot] === 'congi'));
+}
+function verCong() { try { return localStorage.getItem('tm_vercong') === '1'; } catch (e) { return false; } }
 
 /* Convierte datos de versiones anteriores (marcadores por posición en el grupo)
    al formato nuevo (marcadores por pareja de jugadores). */
@@ -644,7 +655,7 @@ function aplicarRemoto() {
 
 function firma(cat) {
     let info = computeCat(cat);
-    return JSON.stringify([getActivos(db, cat).map(p => p.slot), db.config[cat], db.formato[cat], db.bajas[cat], db.sembrado[cat], info.numGroups,
+    return JSON.stringify([getActivos(db, cat, true).map(p => p.slot), db.config[cat], db.formato[cat], db.bajas[cat], db.sembrado[cat], info.numGroups,
         hasScores(cat) && db.layout[cat] != null && db.layout[cat] !== info.numGroups, nube.rol, db.horario[cat], catNombre(cat), [0, 1, 2, 3, 4, 5, 6, 7].map(i => gNombre(cat, i))]);
 }
 
@@ -1411,7 +1422,7 @@ function simRestablecer() { simUI.fuerza[simUI.cat] = {}; simUI.res = null; rend
 
 function simHtmlRes(cat) {
     let a = simUI.res; if (!a || a.cat !== cat || !a.n) return '';
-    let nombres = {}; getActivos(db, cat).forEach(p => { nombres[p.slot] = p.name; });
+    let nombres = {}; getActivos(db, cat, true).forEach(p => { nombres[p.slot] = p.name; });
     let slots = Object.keys(a.F).map(Number).filter(sl => nombres[sl] != null), n = a.n, R = a.R;
     const pc = (v) => (v || 0) / n * 100;
     const celda = (p, color) => `<td class="p-1 border text-center text-xs" style="background:linear-gradient(90deg,${color || 'rgba(34,197,94,.35)'} ${p.toFixed(0)}%,transparent ${p.toFixed(0)}%)">${p < 0.5 && p > 0 ? '<1' : p.toFixed(0)}%</td>`;
@@ -4635,7 +4646,7 @@ function getDato(cat, slot) { return db.datos[cat][slot] || {}; }
 function renderJugadores() {
     const cont = document.getElementById('tab_Jugadores');
     if (!jugCat || !catsActivas().includes(jugCat)) jugCat = catsActivas().find(c => getActivos(db, c).length) || catsActivas()[0];
-    let cat = jugCat, info = computeCat(cat), activos = getActivos(db, cat);
+    let cat = jugCat, info = computeCat(cat), activos = getActivos(db, cat, true);
     let grupoDe = {};
     info.groups.forEach((g, gi) => g.forEach(p => { grupoDe[p.slot] = gi; }));
 
@@ -4690,7 +4701,7 @@ function exportarCSV() {
     catsActivas().forEach(cat => {
         let info = computeCat(cat), grupoDe = {};
         info.groups.forEach((g, gi) => g.forEach(p => { grupoDe[p.slot] = gNombre(cat, gi); }));
-        getActivos(db, cat).forEach(p => {
+        getActivos(db, cat, true).forEach(p => {
             let d = getDato(cat, p.slot);
             rows.push([catNombre(cat), grupoDe[p.slot] || '', p.name, d.tel, d.edad, d.email, d.utr, d.clasif, d.catRec, d.notas]);
         });
@@ -4940,6 +4951,7 @@ function buildCategoriasDOM(cat) {
         </div>`;
     }
 
+    html += htmlCongelados(cat);
     html += `<div class="grid grid-cols-1 ${numGroups === 1 ? '' : 'lg:grid-cols-2'} gap-6 mb-8">`;
 
     info.groups.forEach((g, gIdx) => {
@@ -5039,6 +5051,23 @@ function buildCategoriasDOM(cat) {
 }
 
 /* ---------- Actualización de tablas y cuadro (sin reconstruir, para no perder el foco) ---------- */
+/* Los congelados no salen en los grupos; aquí se pueden ver (y descongelar) sin que
+   ocupen lugar en la tabla ni en la programación. */
+function htmlCongelados(cat) {
+    let L = listaCongelados(cat); if (!L.length) return '';
+    let ver = verCong();
+    return `<div class="bg-blue-50 border border-blue-200 rounded p-2 mb-4 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+            <b class="text-blue-900">❄ Congelados en ${esc(catTitulo(cat))}: ${L.length}</b>
+            <span class="text-gray-600">juegan este torneo en otra categoría, aquí no ocupan lugar ni se les programan partidos</span>
+            <button class="cong-ver ml-auto underline font-bold text-blue-800" data-cat="${esc(cat)}">${ver ? 'ocultar' : 'ver quiénes son'}</button>
+        </div>
+        ${ver ? '<div class="mt-1">' + L.map(p => `<div class="flex items-center gap-2 border-t border-blue-200 pt-1 mt-1">
+            <span class="flex-1">${esc(p.name)}</span>
+            <button class="cong-off solo-admin rounded bg-blue-600 text-white px-2 py-0.5 font-bold" data-cat="${esc(cat)}" data-slot="${p.slot}" title="Vuelve a jugar en esta categoría">Descongelar</button>
+        </div>`).join('') + '</div>' : ''}
+    </div>`;
+}
 function updateStandings(cat) {
     let info = computeCat(cat);
     if (info.N < 3) return;
@@ -5365,6 +5394,11 @@ document.addEventListener('click', e => {
     }
     if (t.classList.contains('seed-reset')) { db.siembra[t.dataset.cat] = null; saveDB(); updateStandings(t.dataset.cat); return; }
     if (t.classList.contains('cap-btn')) { accionCapturista(t.dataset.acc, t.dataset.uid); return; }
+    if (t.classList.contains('cong-ver')) {
+        try { localStorage.setItem('tm_vercong', verCong() ? '0' : '1'); } catch (e) {}
+        let c = t.dataset.cat; buildCategoriasDOM(c); updateStandings(c); return;
+    }
+    if (t.classList.contains('cong-off')) { descongelar(t.dataset.cat, parseInt(t.dataset.slot)); return; }
     if (t.classList.contains('reset-cat-btn')) {
         if (confirm(`¿Borrar todos los marcadores de ${catTitulo(t.dataset.cat)}? (Los nombres se conservan)`)) resetCat(t.dataset.cat);
     } else if (t.classList.contains('jug-cat-btn')) {
@@ -5604,7 +5638,7 @@ function pintarCabecera() {
 function renderInicio() {
     let el = document.getElementById('tab_Inicio'); if (!el) return;
     let yo = ''; try { yo = localStorage.getItem('tm_yo') || ''; } catch (e) {}
-    let nombres = []; catsActivas().forEach(c => getActivos(db, c).forEach(p => { if (!nombres.includes(p.name)) nombres.push(p.name); })); nombres.sort((a, b) => a.localeCompare(b, 'es'));
+    let nombres = []; catsActivas().forEach(c => getActivos(db, c, true).forEach(p => { if (!nombres.includes(p.name)) nombres.push(p.name); })); nombres.sort((a, b) => a.localeCompare(b, 'es'));
     if (yo && !nombres.includes(yo)) yo = '';
     let L = simInfoPartidos(), hoy = fechaISO(new Date());
     const orden = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || (a.h || '99:99').localeCompare(b.h || '99:99');
