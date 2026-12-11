@@ -2042,6 +2042,52 @@ function gruposSembrados(cat, activos, G) {
     return { grupos: out, rank };
 }
 const semUI = {}, semAbierto = {};
+/* «A1», «B3»… : letra del grupo y lugar dentro del grupo */
+const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function posTxt(g, l) { return (LETRAS[g] || '?') + l; }
+function posLee(txt, G) {
+    let m = String(txt || '').trim().toUpperCase().match(/^([A-Z])\s*-?\s*(\d{1,2})$/);
+    if (!m) return null;
+    let g = LETRAS.indexOf(m[1]), l = parseInt(m[2]);
+    return (g >= 0 && g < G && l >= 1) ? { g, l } : null;
+}
+/* Cabezas de serie: los primeros G del orden encabezan un grupo cada uno */
+function semCabezas(cat, G) {
+    let U = semUI[cat]; if (!U) return;
+    U.pos = {};
+    U.orden.slice(0, G).forEach((sl, i) => { U.pos[sl] = posTxt(i, 1); });
+}
+/* Sortea a los que no tienen lugar, repartiendo parejo entre los grupos */
+function semSortear(cat, G, N) {
+    let U = semUI[cat]; if (!U) return;
+    U.pos = U.pos || {};
+    let ocupado = {}, libres = [];
+    for (let g = 0; g < G; g++) ocupado[g] = {};
+    U.orden.forEach(sl => { let p = posLee(U.pos[sl], G); if (!p) return; if (ocupado[p.g][p.l] === undefined) ocupado[p.g][p.l] = sl; else delete U.pos[sl]; });
+    U.orden.forEach(sl => { if (!posLee(U.pos[sl], G)) libres.push(sl); });
+    /* huecos disponibles, de los grupos menos llenos a los más llenos */
+    let tam = Math.ceil(N / G), huecos = [];
+    for (let l = 1; l <= tam; l++) for (let g = 0; g < G; g++) if (ocupado[g][l] === undefined) huecos.push({ g, l });
+    huecos = huecos.slice(0, libres.length);
+    for (let i = libres.length - 1; i > 0; i--) { let j = Math.floor(Math.random() * (i + 1)); [libres[i], libres[j]] = [libres[j], libres[i]]; }
+    huecos.forEach((h, i) => { if (libres[i] !== undefined) U.pos[libres[i]] = posTxt(h.g, h.l); });
+}
+/* Convierte los casilleros en los grupos; devuelve {grupos} o {error} */
+function semGruposDePos(cat, G) {
+    let U = semUI[cat]; if (!U) return { error: 'Sin datos' };
+    let gr = [], vistos = {};
+    for (let g = 0; g < G; g++) gr.push([]);
+    for (const sl of U.orden) {
+        let p = posLee((U.pos || {})[sl], G);
+        if (!p) return { error: 'Falta el grupo y el lugar de ' + ((db.jugadores[cat] || [])[sl] || 'un jugador') + '.' };
+        let k = p.g + '|' + p.l;
+        if (vistos[k] !== undefined) return { error: 'Hay dos en ' + posTxt(p.g, p.l) + ': ' + ((db.jugadores[cat] || [])[vistos[k]] || '') + ' y ' + ((db.jugadores[cat] || [])[sl] || '') + '.' };
+        vistos[k] = sl; gr[p.g].push({ sl, l: p.l });
+    }
+    let vacio = gr.findIndex(x => !x.length);
+    if (vacio >= 0) return { error: 'El grupo ' + LETRAS[vacio] + ' quedó vacío.' };
+    return { grupos: gr.map(x => x.sort((a, b) => a.l - b.l).map(y => y.sl)) };
+}
 function semOrdenInicial(cat, calc) {
     let act = getActivos(db, cat).map(p => p.slot), sb = db.sembrado[cat];
     if (sb && sb.orden) { let o = sb.orden.filter(x => act.includes(x)); act.forEach(x => { if (!o.includes(x)) o.push(x); }); return o; }
@@ -2055,6 +2101,8 @@ function pintarSemb(cat) {
     if (info.N < 3) { el.innerHTML = ''; return; }
     let calc = semCalc(cat), cfg = calc.cfg, G = info.numGroups, D = catModo(cat) === 'D';
     let U = semUI[cat]; if (!U || U.sig !== calc.ents.map(e => e.slot).join(',')) { U = semUI[cat] = { orden: semOrdenInicial(cat, calc), sig: calc.ents.map(e => e.slot).join(',') }; }
+    /* los casilleros arrancan mostrando dónde está cada quien ahora mismo */
+    if (!U.pos) { U.pos = {}; info.groups.forEach((g, gi) => g.forEach((pp, li) => { U.pos[pp.slot] = posTxt(gi, li + 1); })); }
     let por = {}; calc.ents.forEach(e => { por[e.slot] = e; });
     let sb = db.sembrado[cat], aplicada = !!(info.semb !== null && sb);
     let sinDato = calc.ents.filter(e => !e.sd).length, avisos = calc.ents.filter(e => e.aviso).length;
@@ -2063,7 +2111,7 @@ function pintarSemb(cat) {
     let filas = U.orden.map((sl, i) => {
         let e = por[sl]; if (!e) return '';
         let niv = e.metas.length ? e.metas.map(m => esc(nivelTxt(m)) || '<i class="text-gray-400">sin datos</i>').join('  /  ') : '<i class="text-gray-400">sin perfil vinculado</i>';
-        return `<tr class="border-b ${e.sd ? '' : 'bg-gray-50 text-gray-500'}"><td class="p-1 text-center font-bold">${e.sd ? i + 1 : '—'}</td><td class="p-1 text-xs">${bola(i)}</td>
+        return `<tr class="border-b ${e.sd ? '' : 'bg-gray-50 text-gray-500'}"><td class="p-1 text-center font-bold">${e.sd ? i + 1 : '—'}</td><td class="p-1 text-center"><input class="sem-pos w-14 border rounded text-center text-xs font-bold ${(U.pos || {})[sl] ? (posLee(U.pos[sl], G) && posLee(U.pos[sl], G).l === 1 ? 'bg-amber-100 border-amber-400' : 'bg-green-50') : 'bg-white'}" data-cat="${cat}" data-slot="${sl}" value="${esc((U.pos || {})[sl] || '')}" placeholder="—" maxlength="3" title="Grupo y lugar: A1 encabeza el grupo A, B3 es el tercero del grupo B"></td><td class="p-1 text-xs">${bola(i)}</td>
             <td class="p-1">${esc(e.name)}${e.aviso ? `<div class="text-[11px] text-amber-700">⚠ niveles distintos: ${esc(e.aviso)}</div>` : ''}${D && e.metas.length === 1 ? '<div class="text-[11px] text-amber-700">⚠ solo una de las dos personas tiene perfil vinculado</div>' : ''}</td>
             <td class="p-1 text-xs">${niv}</td>
             <td class="p-1 whitespace-nowrap"><button class="sem-mov px-1 border rounded" data-cat="${cat}" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="sem-mov px-1 border rounded" data-cat="${cat}" data-i="${i}" data-d="1" ${i === U.orden.length - 1 ? 'disabled' : ''}>↓</button></td></tr>`;
@@ -2083,10 +2131,16 @@ function pintarSemb(cat) {
                 <label>Diferencia máx. en escalera<br><select class="sem-cfg border rounded p-1" data-k="difEsc">${opt(0, 'Mismo grupo (A con A)', cfg.difEsc)}${opt(1, 'Hasta 1 grupo (A con B)', cfg.difEsc)}${opt(2, 'Hasta 2 grupos', cfg.difEsc)}${opt(9, 'Sin límite', cfg.difEsc)}</select></label>
                 <label>Diferencia máx. en UTR<br><select class="sem-cfg border rounded p-1" data-k="difUtr">${opt(1, '1 punto', cfg.difUtr)}${opt(2, '2 puntos', cfg.difUtr)}${opt(3, '3 puntos', cfg.difUtr)}${opt(99, 'Sin límite', cfg.difUtr)}</select></label></div>` : '<p class="text-xs text-amber-700 mb-2">No hay torneo en operación: se usan los criterios por defecto.</p>'}
             <p class="text-xs text-gray-600 mb-1">${ayuda}${perf.listo || !nube.activa ? '' : '<b class="text-amber-700">Cargando perfiles…</b> '}Los grupos se forman por <b>bolas en serpiente</b>: la bola 1 (los mejores) queda un jugador por grupo, la bola 2 en sentido contrario, y así hasta la bola 4; el resto es general. Los que no tienen ningún dato (${sinDato}) van al final.</p>
-            <div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr class="bg-gray-100 text-xs text-gray-600 text-left"><th class="p-1 w-8">#</th><th class="p-1">Bola</th><th class="p-1">${D ? 'Pareja' : 'Jugador'}</th><th class="p-1">Nivel (escalera · rankings · UTR)</th><th class="p-1">Ajuste</th></tr></thead><tbody>${filas}</tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr class="bg-gray-100 text-xs text-gray-600 text-left"><th class="p-1 w-8">#</th><th class="p-1 w-20">Grupo y lugar</th><th class="p-1">Bola</th><th class="p-1">${D ? 'Pareja' : 'Jugador'}</th><th class="p-1">Nivel (escalera · rankings · UTR)</th><th class="p-1">Ajuste</th></tr></thead><tbody>${filas}</tbody></table></div>
             <div class="flex flex-wrap gap-2 mt-2 items-center">
                 <button class="sem-recalc px-3 py-1 rounded text-xs font-bold bg-gray-100 border" data-cat="${cat}" title="Descarta los ajustes manuales y vuelve a ordenar con los datos de los perfiles">↻ Recalcular orden</button>
                 <button class="sem-aplicar px-3 py-1 rounded text-xs font-bold bg-green-600 text-white" data-cat="${cat}">🌱 Formar grupos con esta siembra</button>
+                <span class="w-full border-t my-1"></span>
+                <b class="text-xs text-gray-700">A mano:</b>
+                <button class="sem-cab px-3 py-1 rounded text-xs font-bold bg-amber-100 border border-amber-400 text-amber-900" data-cat="${cat}" title="Los ${G} primeros de la lista encabezan un grupo cada uno (A1, B1, C1…)">👑 Cabezas de serie automáticas</button>
+                <button class="sem-sorteo px-3 py-1 rounded text-xs font-bold bg-blue-100 border border-blue-400 text-blue-900" data-cat="${cat}" title="Reparte al azar a los que no tienen casillero, respetando a las cabezas">🎲 Sortear a los demás</button>
+                <button class="sem-poslimpia px-2 py-1 rounded text-xs bg-gray-100 border" data-cat="${cat}">Limpiar casilleros</button>
+                <button class="sem-posaplica px-3 py-1 rounded text-xs font-bold bg-green-700 text-white" data-cat="${cat}" title="Forma los grupos exactamente como dicen los casilleros">✔ Formar grupos con los casilleros</button>
                 ${sb ? `<button class="sem-quitar px-3 py-1 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-300" data-cat="${cat}">Quitar siembra</button>` : ''}
                 <span class="text-xs text-gray-500">${avisos ? `⚠ ${avisos} pareja(s) con niveles distintos` : ''}</span></div>
             ${grupos}
@@ -2099,6 +2153,34 @@ document.addEventListener('change', e => {
     let cat = t.closest('details').dataset.cat, v = t.value;
     T.sem = Object.assign({}, T.sem, { [t.dataset.k]: (t.dataset.k === 'crit' || t.dataset.k === 'prio' || t.dataset.k === 'par') ? v : parseFloat(v) });
     delete semUI[cat]; saveDB(); pintarSemb(cat);
+});
+document.addEventListener('change', e => {
+    let t = e.target; if (!t.classList || !t.classList.contains('sem-pos')) return;
+    let cat = t.dataset.cat, U = semUI[cat]; if (!U) return;
+    let G = computeCat(cat).numGroups, v = String(t.value || '').trim().toUpperCase();
+    U.pos = U.pos || {};
+    if (!v) delete U.pos[t.dataset.slot];
+    else if (posLee(v, G)) U.pos[t.dataset.slot] = v;
+    else { alert('Escribe la letra del grupo y el lugar, por ejemplo A1, B3… (hay ' + G + ' grupo(s))'); t.value = U.pos[t.dataset.slot] || ''; return; }
+    pintarSemb(cat);
+});
+document.addEventListener('click', e => {
+    let t = e.target.closest && e.target.closest('.sem-cab, .sem-sorteo, .sem-poslimpia, .sem-posaplica'); if (!t) return;
+    let cat = t.dataset.cat, U = semUI[cat]; if (!U) return;
+    let info = computeCat(cat), G = info.numGroups, N = info.N;
+    if (t.classList.contains('sem-cab')) { semCabezas(cat, G); pintarSemb(cat); return; }
+    if (t.classList.contains('sem-sorteo')) { semSortear(cat, G, N); pintarSemb(cat); return; }
+    if (t.classList.contains('sem-poslimpia')) { U.pos = {}; pintarSemb(cat); return; }
+    if (t.classList.contains('sem-posaplica')) {
+        let r = semGruposDePos(cat, G);
+        if (r.error) { alert('No se pueden formar los grupos:\n\n' + r.error); return; }
+        if (hasPhaseScores(cat, 'g')) { alert('Esta categoría ya tiene marcadores de grupos; no se pueden rehacer los grupos. Si realmente quieres rehacerlos, primero usa «Borrar marcadores».'); return; }
+        if (!confirm('¿Formar los grupos tal como están los casilleros?\n\n' + r.grupos.map((g, i) => LETRAS[i] + ': ' + g.map(sl => (db.jugadores[cat] || [])[sl]).join('  ·  ')).join('\n'))) return;
+        db.sembrado[cat] = { orden: U.orden.slice(), sd: 0, crit: 'a mano', grupos: r.grupos, ts: Date.now() };
+        saveDB(); buildCategoriasDOM(cat); updateStandings(cat); pintarSemb(cat);
+        avisoFlotante('✔ Grupos formados a mano en ' + catTitulo(cat));
+        return;
+    }
 });
 document.addEventListener('click', e => {
     let t = e.target.closest && e.target.closest('.sem-mov, .sem-recalc, .sem-aplicar, .sem-quitar'); if (!t) return;
