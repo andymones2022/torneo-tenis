@@ -373,7 +373,9 @@ function hasScores(cat) { return Object.values(db.scores[cat]).some(v => v); }
 function isGroupKey(k) { return k.startsWith('P_'); }
 /* Formato de partido por fase: g = grupos, o = octavos, q = cuartos, s = semifinales, fi = final.
    Modos: 'pro' = a 8 juegos, 'p6' = a 6 juegos, 'sets' = 2 de 3 sets (el 3º es súper muerte súbita).
-   vg, vo, vq, vs, vfi = 1 si esa fase se juega con ventaja (0 = sin ventaja). */
+   vg, vo, vq, vs, vfi = 1 si esa fase se juega con ventaja (0 = sin ventaja).
+   tg, to, tq, ts, tfi = puntos de la muerte súbita (7 o 10).
+   dg, do, dq, ds, dfi = 1 si la muerte súbita se gana con diferencia de 2; 0 = gana el primero que llega. */
 const FMT_MODOS = { pro: 'A 8 juegos', p6: 'A 6 juegos', sets: '2 de 3 sets (3º súper muerte)' };
 const FASES_FMT = ['g', 'o', 'q', 's', 'fi'];
 const TIT_FASE = { g: 'Grupos', o: 'Octavos', q: 'Cuartos', s: 'Semifinales', fi: 'Final' };
@@ -383,10 +385,21 @@ function normFmt(f) {
     let leg = m(f.f) || 'pro', r = { g: m(f.g) || 'pro' };     // 'f' era el formato único de la fase final
     ['o', 'q', 's', 'fi'].forEach(k => { r[k] = m(f[k]) || leg; });
     FASES_FMT.forEach(k => { r['v' + k] = (f['v' + k] === 1 || f['v' + k] === true) ? 1 : 0; });
+    FASES_FMT.forEach(k => {
+        let t = parseInt(f['t' + k]);
+        r['t' + k] = (t === 7 || t === 10) ? t : (r[k] === 'sets' ? 10 : 7);
+        r['d' + k] = (f['d' + k] === 0 || f['d' + k] === '0') ? 0 : 1;
+    });
     return r;
 }
+function tbDe(F, fase) { return { p: F['t' + fase], d: F['d' + fase] }; }
+/* Texto de la muerte súbita de una fase, según su modo */
+function tbTxt(F, fase) {
+    let cuando = F[fase] === 'sets' ? '3er set: súper muerte súbita' : (F[fase] === 'p6' ? '6-6: muerte súbita' : '7-7: muerte súbita');
+    return `${cuando} a ${F['t' + fase]} puntos${F['d' + fase] ? ' con diferencia de 2' : ', gana el primero que llega'}`;
+}
 function faseDeKey(k) { return isGroupKey(k) ? 'g' : ({ O: 'o', Q: 'q', S: 's', F: 'fi' })[k[0]] || 'fi'; }
-function fmtTxt(F, fase) { return `${FMT_MODOS[F[fase]]}${F['v' + fase] ? ', con ventaja' : ', sin ventaja'}`; }
+function fmtTxt(F, fase) { return `${FMT_MODOS[F[fase]]}${F['v' + fase] ? ', con ventaja' : ', sin ventaja'} (${tbTxt(F, fase)})`; }
 function hasPhaseScores(cat, fase) { return Object.keys(db.scores[cat]).some(k => db.scores[cat][k] && faseDeKey(k) === fase); }
 function clearPhaseScores(cat, fase) { Object.keys(db.scores[cat]).forEach(k => { if (faseDeKey(k) === fase) delete db.scores[cat][k]; }); }
 function esBaja(cat, slot) {
@@ -931,11 +944,18 @@ function cerrarLogin() { let m = document.getElementById('modal_login'); m.class
 
 /* ---------- Reglas de marcador ---------- */
 function regSet(a, b) { return (a === 6 && b <= 4) || (a === 7 && (b === 5 || b === 6)); }
-function superTB(a, b) { return (a >= 10 && a - b >= 2) || (a === 1 && b === 0); }
+/* Súper muerte súbita del 3er set: a p puntos; con diferencia de 2 (10-8, 11-9, 12-10…) o
+   gana el primero que llega (10-9). Si no se anotaron los puntos, se escribe 1-0. */
+function superTB(a, b, tb) {
+    if (a === 1 && b === 0) return true;
+    let p = (tb && tb.p) || 10, dos = !tb || tb.d !== 0;
+    if (dos) return a >= p && a - b >= 2 && (a === p || a - b === 2);
+    return a === p && b < p;
+}
 
 /* Partido a 2 de 3 sets; el tercero es súper muerte súbita a 10 puntos (diferencia de 2).
    La súper muerte súbita cuenta como 1 set y 1 juego para el ganador. */
-function parseSets(texto) {
+function parseSets(texto, tb) {
     let r = { v1: 0, v2: 0, w: 0, g1: 0, g2: 0 };
     if (!texto) return r;
     let parts = texto.split(',');
@@ -946,8 +966,8 @@ function parseSets(texto) {
         let a = parseInt(m[1]), b = parseInt(m[2]);
         if (i < 2 && regSet(a, b)) { r.v1++; r.g1 += a; r.g2 += b; }
         else if (i < 2 && regSet(b, a)) { r.v2++; r.g1 += a; r.g2 += b; }
-        else if (i === 2 && superTB(a, b)) { r.v1++; r.g1++; }
-        else if (i === 2 && superTB(b, a)) { r.v2++; r.g2++; }
+        else if (i === 2 && superTB(a, b, tb)) { r.v1++; r.g1++; }
+        else if (i === 2 && superTB(b, a, tb)) { r.v2++; r.g2++; }
     }
     // Solo hay ganador cuando alguien completó 2 sets
     r.w = r.v1 === 2 ? 1 : (r.v2 === 2 ? 2 : 0);
@@ -979,9 +999,9 @@ function parseP6(texto) {
 }
 /* Marcador según el formato. 'WO:1' / 'WO:2' = default (no se presentó el otro): gana el 1 o el 2, sin juegos ni sets */
 function esWO(texto) { return /^\s*WO:[12]\s*$/.test(texto || ''); }
-function parseModo(modo, texto) {
+function parseModo(modo, texto, tb) {
     if (esWO(texto)) return { v1: 0, v2: 0, w: parseInt(texto.trim().slice(3)), g1: 0, g2: 0, wo: true };
-    return modo === 'sets' ? parseSets(texto) : (modo === 'p6' ? parseP6(texto) : parseGames(texto));
+    return modo === 'sets' ? parseSets(texto, tb) : (modo === 'p6' ? parseP6(texto) : parseGames(texto));
 }
 
 /* Para mostrar en las casillas (acepta marcadores a medio capturar) */
@@ -1012,7 +1032,7 @@ function calcGroup(g, cat, modo) {
             let a = stats[i], b = stats[j];
             if (a.baja === 'sup' || b.baja === 'sup' || (a.baja && b.baja)) continue;
             total++;
-            let res = parseModo(modo, db.scores[cat][pairKey(g[i], g[j])]);
+            let res = parseModo(modo, db.scores[cat][pairKey(g[i], g[j])], tbDe(normFmt(db.formato[cat]), 'g'));
             if (res.w === 0 && (a.baja || b.baja)) res = { v1: 0, v2: 0, w: a.baja ? 2 : 1, g1: 0, g2: 0, wo: true };   // default por baja
             if (res.w === 0) continue;
             played++;
@@ -1172,7 +1192,7 @@ function resolveBracket(cat, info) {
             else if (a.bye) { gana = b; w = 2; }       // sin rival: pasa directo
             else if (b.bye) { gana = a; w = 1; }
             else {
-                let res = parseModo(info.fmt[faseDeKey(key)], db.scores[cat][key]);
+                let res = parseModo(info.fmt[faseDeKey(key)], db.scores[cat][key], tbDe(info.fmt, faseDeKey(key)));
                 w = res.w; gana = w === 1 ? a : (w === 2 ? b : null);
             }
         }
@@ -4958,7 +4978,7 @@ function mensajeGrupo(cat, gi) {
     L.push('', 'RESULTADOS');
     for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
         let sc = db.scores[cat][pairKey(g[i], g[j])] || '';
-        let res = parseModo(info.fmt.g, sc);
+        let res = parseModo(info.fmt.g, sc, tbDe(info.fmt, 'g'));
         if (esBaja(cat, g[i].slot) === 'sup' || esBaja(cat, g[j].slot) === 'sup') continue;
         if (res.wo) L.push(`• ${g[i].name} vs ${g[j].name}: default (gana ${res.w === 1 ? g[i].name : g[j].name})`);
         else if (res.w === 0 && (esBaja(cat, g[i].slot) || esBaja(cat, g[j].slot))) L.push(`• ${g[i].name} vs ${g[j].name}: default (gana ${esBaja(cat, g[i].slot) ? g[j].name : g[i].name})`);
@@ -5147,7 +5167,10 @@ function buildCategoriasDOM(cat) {
     const fmtFila = fase => `<div class="flex flex-wrap items-center gap-2 text-sm">
             <span class="w-28 font-semibold text-gray-700">${TIT_FASE[fase]}</span>
             <select class="fmt-modo p-1 border rounded text-sm bg-gray-50" data-cat="${cat}" data-fase="${fase}">${Object.keys(FMT_MODOS).map(k => `<option value="${k}" ${F[fase] === k ? 'selected' : ''}>${FMT_MODOS[k]}</option>`).join('')}</select>
-            <label class="text-xs text-gray-700 flex items-center gap-1"><input type="checkbox" class="fmt-ad" data-cat="${cat}" data-fase="${fase}" ${F['v' + fase] ? 'checked' : ''}> con ventaja</label></div>`;
+            <label class="text-xs text-gray-700 flex items-center gap-1"><input type="checkbox" class="fmt-ad" data-cat="${cat}" data-fase="${fase}" ${F['v' + fase] ? 'checked' : ''}> con ventaja</label>
+            <span class="text-xs text-gray-700">${F[fase] === 'sets' ? '3er set, súper muerte súbita:' : 'Muerte súbita:'}</span>
+            <select class="fmt-tb p-1 border rounded text-xs bg-gray-50" data-cat="${cat}" data-fase="${fase}">${[7, 10].map(v => `<option value="${v}" ${F['t' + fase] === v ? 'selected' : ''}>a ${v} puntos</option>`).join('')}</select>
+            <select class="fmt-dif p-1 border rounded text-xs bg-gray-50" data-cat="${cat}" data-fase="${fase}"><option value="1" ${F['d' + fase] ? 'selected' : ''}>con diferencia de 2</option><option value="0" ${F['d' + fase] ? '' : 'selected'}>gana el primero que llega</option></select></div>`;
     const fmtTodas = fasesVis.length > 2 ? `<div class="flex flex-wrap items-center gap-2 text-sm border-t pt-2 mt-1"><span class="w-28 font-semibold text-gray-500">Fases finales</span>
             <select class="fmt-todas p-1 border rounded text-sm bg-gray-50" data-cat="${cat}"><option value="">Poner el mismo formato a todas…</option>${Object.keys(FMT_MODOS).map(k => `<option value="${k}">${FMT_MODOS[k]}</option>`).join('')}</select></div>` : '';
     let fmtResumen = fasesVis.map(f => `${TIT_FASE[f]}: ${fmtTxt(F, f)}`).join(' · ');
@@ -5163,8 +5186,9 @@ function buildCategoriasDOM(cat) {
     </div>
     <p class="text-xs text-gray-600 text-center -mt-2 mb-3">🎾 ${esc(fmtResumen)}</p>
     <details class="solo-admin bg-white border border-gray-200 rounded shadow-sm mb-4 px-3 py-2">
-        <summary class="cursor-pointer text-sm font-bold text-green-800">⚙️ Formato de los partidos por fase (juegos o sets, con o sin ventaja)</summary>
+        <summary class="cursor-pointer text-sm font-bold text-green-800">⚙️ Formato de los partidos por fase (juegos o sets, ventaja y muerte súbita)</summary>
         <div class="flex flex-col gap-2 mt-2">${fasesVis.map(fmtFila).join('')}${fmtTodas}
+            <p class="text-xs text-gray-500"><b>Muerte súbita:</b> en los partidos a 6 u 8 juegos el empate se define con muerte súbita y se anota 7-6 u 8-7; en 2 de 3 sets, el 3er set se anota con los puntos de la súper muerte súbita (por ejemplo 10-8, o 10-9 si gana el primero que llega), o 1-0 si no se anotaron.</p>
             <p class="text-xs text-gray-500">La ventaja es informativa: se muestra en el cuadro y en los mensajes; el marcador se captura igual. Al cambiar el modo de una fase se borran los marcadores ya capturados de esa fase.</p>
             <p class="text-xs text-gray-500"><b>Jugadores que no se presentan:</b> en la tabla de cada grupo, columna «Estado». <i>Baja: suprimir</i> quita al jugador y todos sus partidos de la tabla (nadie gana ni pierde por él y los porcentajes de los demás no cambian; es lo recomendable si faltó desde el inicio). <i>Baja: default a rivales</i> conserva lo ya jugado y da por ganados los partidos pendientes, sin sumar juegos ni sets. Un jugador de baja nunca clasifica. Para un solo partido, usa «Default (WO)» debajo del marcador.</p></div>
     </details>
@@ -5529,7 +5553,13 @@ document.addEventListener('change', e => {
         if (cambian.some(f => hasPhaseScores(cat, f))) {
             if (!confirm(`Al cambiar el formato se borrarán los marcadores ya capturados de: ${cambian.filter(f => hasPhaseScores(cat, f)).map(f => TIT_FASE[f]).join(', ')}. ¿Continuar?`)) { buildCategoriasDOM(cat); updateStandings(cat); return; }
         }
-        cambian.forEach(f => { clearPhaseScores(cat, f); F[f] = nuevo; });
+        cambian.forEach(f => { clearPhaseScores(cat, f); F[f] = nuevo; F['t' + f] = (nuevo === 'sets' ? 10 : 7); });
+        db.formato[cat] = F;
+        saveDB(); buildCategoriasDOM(cat); updateStandings(cat);
+    } else if (t.classList.contains('fmt-tb') || t.classList.contains('fmt-dif')) {
+        let cat = t.dataset.cat, F = normFmt(db.formato[cat]), f = t.dataset.fase;
+        if (t.classList.contains('fmt-tb')) F['t' + f] = parseInt(t.value) === 10 ? 10 : 7;
+        else F['d' + f] = t.value === '0' ? 0 : 1;
         db.formato[cat] = F;
         saveDB(); buildCategoriasDOM(cat); updateStandings(cat);
     } else if (t.classList.contains('fmt-ad')) {
@@ -5738,7 +5768,7 @@ function listaResultados() {
             for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
                 let key = pairKey(g[i], g[j]), txt = String(((db.scores[cat] || {})[key]) || '').trim();
                 if (!txt) continue;
-                let res = parseModo(modo, txt), h = (db.horario[cat] || {})[key] || {};
+                let res = parseModo(modo, txt, tbDe(info.fmt, 'g')), h = (db.horario[cat] || {})[key] || {};
                 out.push({ cat, grupo: gNombre(cat, gi), a: g[i].name, b: g[j].name, txt, w: res.w, wo: !!res.wo, d: h.d || '', hr: h.h || '', cancha: h.c || '' });
             }
         });
