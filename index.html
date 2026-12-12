@@ -106,6 +106,16 @@
             table.tor-tab td[data-l="Acciones"] .tor-btn, table.tor-tab td[data-l="Resultados"] .tor-btn { display: inline-block; margin: 0 4px 6px 0; padding: 8px 12px; font-size: 13px; }
         }
         body.kiosko > *:not(#kiosko) { display: none !important; }
+        body.carrusel { overflow: hidden; }
+        #car_info { position: fixed; inset: 0; overflow: hidden; padding: 12px; }
+        #car_info.oculto, #car_vid.oculto { visibility: hidden; }
+        #car_vid { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; }
+        #car_vid video { width: 100%; height: 100%; object-fit: contain; }
+        #car_bar { position: fixed; top: 0; left: 0; height: 5px; background: #16a34a; z-index: 30; width: 0; }
+        #car_ctl { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; transition: opacity .4s; width: min(720px, 96vw); }
+        #car_ctl.dormido { opacity: 0; pointer-events: none; }
+        #car_gear { position: fixed; right: 10px; bottom: 10px; z-index: 41; transition: opacity .4s; }
+        #car_gear.dormido { opacity: 0; }
         body.kiosko { background: #f1f5f9; }
         @media print { #cab_extra, #resumen_cards, #nav_app { display: none !important; } }
     
@@ -5777,7 +5787,8 @@ function listaResultados() {
     return out.sort((x, y) => String((y.d || '') + ' ' + (y.hr || '')).localeCompare((x.d || '') + ' ' + (x.hr || '')) || String(x.cat).localeCompare(y.cat));
 }
 function htmlBotonVista(v) {
-    return `<button class="abrir-vista rounded bg-gray-200 hover:bg-gray-300 px-3 py-1 text-xs font-bold" data-v="${v}" title="Se abre en otra ventana, para dejarla puesta en una pantalla">⧉ Abrir en otra ventana</button>`;
+    return `<button class="abrir-vista rounded bg-gray-200 hover:bg-gray-300 px-3 py-1 text-xs font-bold" data-v="${v}" title="Se abre en otra ventana, para dejarla puesta en una pantalla">⧉ Abrir en otra ventana</button>
+        <button class="abrir-vista rounded bg-green-700 hover:bg-green-800 text-white px-3 py-1 text-xs font-bold" data-v="carrusel" title="Pantalla que va rotando posiciones, resultados y tus videos (para una TV)">📺 Pantalla rotativa</button>`;
 }
 function fechaCorta(d) { if (!d) return ''; let p = String(d).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : String(d); }
 function htmlResultados(kiosko) {
@@ -5825,19 +5836,188 @@ function renderPosiciones() { let d = document.getElementById('tab_Posiciones');
 var VISTA = '';   /* var: pintarTabs() puede correr antes de llegar aquí */
 function pintarKiosko() {
     if (!VISTA) return;
+    if (VISTA === 'carrusel') { carPintarInfo(false); return; }
     let d = document.getElementById('kiosko'); if (!d) return;
     d.innerHTML = (VISTA === 'resultados' ? htmlResultados(true) : htmlPosiciones(true));
 }
 function arrancarKiosko() {
     let v = '';
     try { v = (new URLSearchParams(location.search).get('v') || '').toLowerCase(); } catch (e) { v = ''; }
-    if (v !== 'resultados' && v !== 'posiciones') return;
+    if (v !== 'resultados' && v !== 'posiciones' && v !== 'carrusel') return;
     VISTA = v;
     document.body.classList.add('kiosko');
     let d = document.createElement('div'); d.id = 'kiosko'; d.className = 'p-3';
     document.body.appendChild(d);
+    if (v === 'carrusel') { arrancarCarrusel(); setInterval(pintarKiosko, 60000); return; }
     pintarKiosko();
     setInterval(pintarKiosko, 60000);
+}
+/* ---------- Pantalla rotativa (?v=carrusel): posiciones → resultados → video, en ciclo ----------
+   Los videos se cargan desde la computadora que tiene la pantalla y se guardan en ESE navegador
+   (IndexedDB): no se suben a internet ni los ven otros. */
+const CAR = { seg: 15, idx: -1, vid: 0, timer: null, raf: null, videos: [], sonido: false, pausa: false, info: '' };
+const CAR_MAXV = 6;
+function carLS(k, d) { try { let v = localStorage.getItem('tm_car_' + k); return v === null ? d : v; } catch (e) { return d; } }
+function carLSset(k, v) { try { localStorage.setItem('tm_car_' + k, v); } catch (e) {} }
+function carDB() {
+    return new Promise((ok, mal) => {
+        if (!window.indexedDB) { mal(new Error('Este navegador no guarda videos')); return; }
+        let r = indexedDB.open('tm_carrusel', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('videos', { keyPath: 'id' }); };
+        r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
+    });
+}
+async function carCargarVideos() {
+    CAR.videos.forEach(v => { try { URL.revokeObjectURL(v.url); } catch (e) {} });
+    CAR.videos = [];
+    try {
+        let d = await carDB();
+        let todos = await new Promise((ok, mal) => { let q = d.transaction('videos').objectStore('videos').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => mal(q.error); });
+        todos.sort((a, b) => a.ts - b.ts);
+        CAR.videos = todos.map(v => ({ id: v.id, nombre: v.nombre, url: URL.createObjectURL(v.blob), mb: v.blob.size / 1048576 }));
+    } catch (e) { console.log('carrusel videos', e); }
+    carPintarLista();
+}
+async function carAgregar(files) {
+    let lista = [...files].filter(f => /^video\//.test(f.type) || /\.(mp4|webm|ogg|ogv|mov|m4v)$/i.test(f.name));
+    if (!lista.length) { avisoFlotante('Elige archivos de video (MP4, WebM, MOV…)'); return; }
+    let cupo = CAR_MAXV - CAR.videos.length;
+    if (cupo <= 0) { avisoFlotante('Ya hay ' + CAR_MAXV + ' videos: quita uno para agregar otro'); return; }
+    try {
+        let d = await carDB();
+        for (const f of lista.slice(0, cupo)) {
+            await new Promise((ok, mal) => { let t = d.transaction('videos', 'readwrite'); t.objectStore('videos').put({ id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nombre: f.name, ts: Date.now(), blob: f }); t.oncomplete = ok; t.onerror = () => mal(t.error); });
+        }
+        if (lista.length > cupo) avisoFlotante('Sólo caben ' + CAR_MAXV + ' videos: se agregaron ' + cupo);
+    } catch (e) { alert('No se pudo guardar el video en este navegador: ' + e.message + '\n\nSi es muy grande, prueba con uno más ligero.'); }
+    await carCargarVideos();
+}
+async function carQuitar(id) {
+    try { let d = await carDB(); await new Promise(ok => { let t = d.transaction('videos', 'readwrite'); t.objectStore('videos').delete(id); t.oncomplete = ok; t.onerror = ok; }); } catch (e) {}
+    await carCargarVideos();
+}
+function carPintarLista() {
+    let el = document.getElementById('car_lista'); if (!el) return;
+    el.innerHTML = CAR.videos.length
+        ? CAR.videos.map((v, i) => `<div class="flex items-center gap-2 border-t py-1"><span class="text-gray-500 w-5">${i + 1}.</span><span class="flex-1 truncate" title="${esc(v.nombre)}">🎬 ${esc(v.nombre)}</span><span class="text-gray-400">${v.mb.toFixed(1)} MB</span><button class="car-quitar text-red-600 underline" data-id="${v.id}">quitar</button></div>`).join('')
+        : '<div class="text-gray-500 py-1">Sin videos: sólo rotan posiciones y resultados.</div>';
+    let n = document.getElementById('car_nv'); if (n) n.textContent = CAR.videos.length + '/' + CAR_MAXV;
+}
+/* La secuencia: posiciones, resultados y un video (cada vuelta el siguiente) */
+function carSecuencia() { let s = ['posiciones', 'resultados']; if (CAR.videos.length) s.push('video'); return s; }
+function carPintarInfo(forzar) {
+    let el = document.getElementById('car_info'); if (!el || !CAR.info) return;
+    if (!forzar && el.dataset.scroll === '1') return;   /* no se repinta a media animación */
+    el.innerHTML = CAR.info === 'resultados' ? htmlResultados(true) : htmlPosiciones(true);
+}
+function carLimpiar() {
+    clearTimeout(CAR.timer); CAR.timer = null;
+    if (CAR.raf) cancelAnimationFrame(CAR.raf); CAR.raf = null;
+    let v = document.querySelector('#car_vid video'); if (v) { v.onended = null; v.onerror = null; v.pause(); }
+}
+function carBarra(ms) {
+    let b = document.getElementById('car_bar'); if (!b) return;
+    b.style.transition = 'none'; b.style.width = '0';
+    if (!ms) return;
+    void b.offsetWidth; b.style.transition = 'width ' + ms + 'ms linear'; b.style.width = '100%';
+}
+function carSiguiente() {
+    carLimpiar();
+    if (CAR.pausa) return;
+    let sec = carSecuencia();
+    CAR.idx = (CAR.idx + 1) % sec.length;
+    let paso = sec[CAR.idx], info = document.getElementById('car_info'), vb = document.getElementById('car_vid');
+    if (paso === 'video') {
+        let v = CAR.videos[CAR.vid % CAR.videos.length]; CAR.vid++;
+        let ve = vb.querySelector('video');
+        info.classList.add('oculto'); vb.classList.remove('oculto');
+        ve.src = v.url; ve.muted = !CAR.sonido; ve.currentTime = 0;
+        ve.onended = carSiguiente;
+        ve.onerror = () => { avisoFlotante('No se pudo reproducir «' + v.nombre + '»'); carSiguiente(); };
+        carBarra(0);
+        ve.play().catch(() => { ve.muted = true; ve.play().catch(() => carSiguiente()); });
+        /* por si un video se queda trabado: máximo 10 minutos */
+        CAR.timer = setTimeout(carSiguiente, 600000);
+        return;
+    }
+    vb.classList.add('oculto'); info.classList.remove('oculto');
+    CAR.info = paso; info.dataset.scroll = '0'; info.scrollTop = 0;
+    carPintarInfo(true);
+    let ms = CAR.seg * 1000;
+    carBarra(ms);
+    /* si no cabe en la pantalla, baja despacio para que se vea todo en el tiempo elegido */
+    let alto = info.scrollHeight - info.clientHeight;
+    if (alto > 20) {
+        let t0 = performance.now(), espera = Math.min(2500, ms * 0.15), recorrido = ms - espera - Math.min(1500, ms * 0.1);
+        info.dataset.scroll = '1';
+        const paso2 = ahora => {
+            let t = ahora - t0 - espera;
+            info.scrollTop = t <= 0 ? 0 : Math.min(alto, alto * t / recorrido);
+            if (t < recorrido) CAR.raf = requestAnimationFrame(paso2); else info.dataset.scroll = '0';
+        };
+        CAR.raf = requestAnimationFrame(paso2);
+    }
+    CAR.timer = setTimeout(carSiguiente, ms);
+}
+function carDespertar() {
+    ['car_ctl', 'car_gear'].forEach(id => { let e = document.getElementById(id); if (e) e.classList.remove('dormido'); });
+    document.body.style.cursor = '';
+    clearTimeout(CAR.dormir);
+    CAR.dormir = setTimeout(() => {
+        let c = document.getElementById('car_ctl');
+        if (c && c.contains(document.activeElement) && document.activeElement !== document.body) return carDespertar();
+        ['car_ctl', 'car_gear'].forEach(id => { let e = document.getElementById(id); if (e) e.classList.add('dormido'); });
+        document.body.style.cursor = 'none';
+    }, 5000);
+}
+function arrancarCarrusel() {
+    document.body.classList.add('carrusel');
+    CAR.seg = Math.min(120, Math.max(5, parseInt(carLS('seg', '15')) || 15));
+    CAR.sonido = carLS('sonido', '0') === '1';
+    let d = document.getElementById('kiosko'); d.className = '';
+    d.innerHTML = `<div id="car_bar"></div>
+        <div id="car_info"></div>
+        <div id="car_vid" class="oculto"><video playsinline preload="auto"></video></div>
+        <button id="car_gear" class="rounded-full bg-gray-800/70 text-white w-10 h-10 text-lg" title="Opciones">⚙</button>
+        <div id="car_ctl" class="bg-white/95 rounded-xl shadow-2xl border p-3 text-sm">
+            <div class="flex flex-wrap items-center gap-3">
+                <b class="text-green-800">📺 Pantalla rotativa</b>
+                <label class="flex items-center gap-2 flex-1 min-w-[220px]">Cada pantalla
+                    <input id="car_seg" type="range" min="5" max="120" step="5" value="${CAR.seg}" class="flex-1 accent-green-700">
+                    <b id="car_segv" class="w-14 text-right">${CAR.seg} s</b></label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 mt-2">
+                <label class="rounded bg-green-700 hover:bg-green-800 text-white px-3 py-1 font-bold cursor-pointer">➕ Agregar videos<input id="car_file" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.ogv" multiple class="hidden"></label>
+                <span class="text-gray-500">videos <b id="car_nv">0/${CAR_MAXV}</b> · se reproducen completos, uno en cada vuelta</span>
+                <label class="ml-auto flex items-center gap-1"><input id="car_son" type="checkbox" ${CAR.sonido ? 'checked' : ''}> con sonido</label>
+            </div>
+            <div id="car_lista" class="mt-2 text-xs max-h-32 overflow-y-auto"></div>
+            <div class="flex flex-wrap gap-2 mt-2">
+                <button id="car_ant" class="rounded bg-gray-200 px-3 py-1 font-bold">⏮</button>
+                <button id="car_pau" class="rounded bg-gray-200 px-3 py-1 font-bold">⏸ Pausa</button>
+                <button id="car_sig" class="rounded bg-gray-200 px-3 py-1 font-bold">⏭ Siguiente</button>
+                <button id="car_full" class="rounded bg-gray-800 text-white px-3 py-1 font-bold ml-auto">⛶ Pantalla completa</button>
+            </div>
+            <p class="text-[11px] text-gray-500 mt-2">Los videos se guardan sólo en este navegador (no se suben a internet). Este panel se oculta solo; mueve el mouse para verlo.</p>
+        </div>`;
+    const $ = id => document.getElementById(id);
+    $('car_seg').oninput = e => { CAR.seg = parseInt(e.target.value) || 15; $('car_segv').textContent = CAR.seg + ' s'; carLSset('seg', CAR.seg); };
+    $('car_seg').onchange = () => { if (CAR.info && !$('car_info').classList.contains('oculto')) { CAR.idx--; carSiguiente(); } };
+    $('car_file').onchange = async e => { await carAgregar(e.target.files); e.target.value = ''; };
+    $('car_son').onchange = e => { CAR.sonido = e.target.checked; carLSset('sonido', CAR.sonido ? '1' : '0'); let v = document.querySelector('#car_vid video'); if (v) { v.muted = !CAR.sonido; if (CAR.sonido) v.play().catch(() => {}); } };
+    $('car_sig').onclick = () => { CAR.pausa = false; $('car_pau').textContent = '⏸ Pausa'; carSiguiente(); };
+    $('car_ant').onclick = () => { CAR.pausa = false; $('car_pau').textContent = '⏸ Pausa'; let n = carSecuencia().length; if (carSecuencia()[CAR.idx] === 'video') CAR.vid = Math.max(0, CAR.vid - 1); CAR.idx = (CAR.idx - 2 + 2 * n) % n; if (carSecuencia()[(CAR.idx + 1) % n] === 'video') CAR.vid = Math.max(0, CAR.vid - 1); carSiguiente(); };
+    $('car_pau').onclick = () => {
+        CAR.pausa = !CAR.pausa; $('car_pau').textContent = CAR.pausa ? '▶ Seguir' : '⏸ Pausa';
+        if (CAR.pausa) { carLimpiar(); carBarra(0); } else { CAR.idx--; carSiguiente(); }
+    };
+    $('car_full').onclick = () => { let el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); };
+    $('car_gear').onclick = carDespertar;
+    $('car_lista').onclick = e => { let b = e.target.closest('.car-quitar'); if (b) carQuitar(b.dataset.id); };
+    ['mousemove', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, carDespertar, { passive: true }));
+    document.addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'ArrowRight') $('car_sig').click(); if (e.key === 'ArrowLeft') $('car_ant').click(); if (e.key === ' ') { e.preventDefault(); $('car_pau').click(); } });
+    carDespertar();
+    carCargarVideos().then(() => { CAR.idx = -1; carSiguiente(); });
 }
 /* ---------- Vistas (clásica / tipo app), QR visible, inicio y resumen ---------- */
 function ctxSitio() { return { titulo: 'Sigue el torneo', sub: 'Escanea con la cámara del celular para ver resultados, cuadros y horarios.', url: urlBase(), archivo: 'qr-torneo.png',
