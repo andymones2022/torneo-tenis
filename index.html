@@ -5780,7 +5780,7 @@ function listaResultados() {
                 let key = pairKey(g[i], g[j]), txt = String(((db.scores[cat] || {})[key]) || '').trim();
                 if (!txt) continue;
                 let res = parseModo(modo, txt, tbDe(info.fmt, 'g')), h = (db.horario[cat] || {})[key] || {};
-                out.push({ cat, grupo: gNombre(cat, gi), a: g[i].name, b: g[j].name, txt, w: res.w, wo: !!res.wo, d: h.d || '', hr: h.h || '', cancha: h.c || '' });
+                out.push({ cat, gi, grupo: gNombre(cat, gi), a: g[i].name, b: g[j].name, txt, w: res.w, wo: !!res.wo, d: h.d || '', hr: h.h || '', cancha: h.c || '' });
             }
         });
     });
@@ -5791,6 +5791,9 @@ function htmlBotonVista(v) {
         <button class="abrir-vista rounded bg-green-700 hover:bg-green-800 text-white px-3 py-1 text-xs font-bold" data-v="carrusel" title="Pantalla que va rotando posiciones, resultados y tus videos (para una TV)">📺 Pantalla rotativa</button>`;
 }
 function fechaCorta(d) { if (!d) return ''; let p = String(d).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : String(d); }
+/* Un color por categoría, para que en la pantalla no se mezclen */
+const COL_CAT = [['#15803d', '#f0fdf4'], ['#1d4ed8', '#eff6ff'], ['#b45309', '#fffbeb'], ['#7e22ce', '#faf5ff'], ['#be123c', '#fff1f2'], ['#0f766e', '#f0fdfa'], ['#4338ca', '#eef2ff'], ['#a16207', '#fefce8'], ['#c2410c', '#fff7ed'], ['#0369a1', '#f0f9ff']];
+function colorCat(cat) { let i = Math.max(0, catsActivas().indexOf(cat)); return COL_CAT[i % COL_CAT.length]; }
 function htmlResultados(kiosko) {
     let L = listaResultados(), T = (db.ajustes.torneo || '').trim() || 'Torneo';
     let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
@@ -5798,16 +5801,25 @@ function htmlResultados(kiosko) {
         <span class="text-sm text-gray-500">${L.length} partido(s) con marcador</span>
         ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : '<span class="ml-auto"></span>' + htmlBotonVista('resultados')}</div>`;
     if (!L.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">Todavía no hay marcadores capturados.</p></div>`;
-    return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}
-        <div class="overflow-x-auto"><table class="w-full text-sm border-collapse">
-        <thead><tr class="bg-gray-100 text-gray-600 text-left"><th class="p-1 border">Categoría</th><th class="p-1 border">Grupo</th><th class="p-1 border">Partido</th><th class="p-1 border">Marcador</th><th class="p-1 border">Cuándo</th></tr></thead><tbody>
-        ${L.map(r => `<tr class="border-b">
-            <td class="p-1 border whitespace-nowrap">${esc(catTitulo(r.cat))}</td>
-            <td class="p-1 border whitespace-nowrap">${esc(r.grupo)}</td>
-            <td class="p-1 border"><span class="${r.w === 1 ? 'font-bold text-green-800' : ''}">${esc(r.a)}</span> <span class="text-gray-400">vs</span> <span class="${r.w === 2 ? 'font-bold text-green-800' : ''}">${esc(r.b)}</span></td>
-            <td class="p-1 border whitespace-nowrap font-mono">${esc(r.txt)}${r.wo ? ' <span class="text-xs text-gray-500">(WO)</span>' : ''}</td>
-            <td class="p-1 border whitespace-nowrap text-xs text-gray-600">${esc([fechaCorta(r.d), r.hr, r.cancha].filter(x => x).join(' · ')) || '—'}</td></tr>`).join('')}
-        </tbody></table></div></div>`;
+    /* por categoría (en el orden del torneo) y dentro, por grupo; en cada grupo, lo más reciente arriba */
+    let bloques = catsActivas().map(cat => {
+        let R = L.filter(r => r.cat === cat); if (!R.length) return '';
+        let [c1, c2] = colorCat(cat), grupos = [...new Set(R.map(r => r.gi))].sort((x, y) => x - y), varios = computeCat(cat).numGroups > 1;
+        let cuerpo = grupos.map(gi => {
+            let G = R.filter(r => r.gi === gi);
+            return `${varios ? `<div class="text-xs font-bold uppercase tracking-wide px-2 py-0.5 mt-1 rounded" style="background:${c2};color:${c1};border-left:4px solid ${c1}">${esc(G[0].grupo)}</div>` : ''}
+                <table class="w-full text-sm border-collapse"><tbody>
+                ${G.map(r => `<tr class="border-b border-gray-100">
+                    <td class="p-1"><span class="${r.w === 1 ? 'font-bold' : 'text-gray-600'}" style="${r.w === 1 ? 'color:' + c1 : ''}">${esc(r.a)}</span> <span class="text-gray-400">vs</span> <span class="${r.w === 2 ? 'font-bold' : 'text-gray-600'}" style="${r.w === 2 ? 'color:' + c1 : ''}">${esc(r.b)}</span></td>
+                    <td class="p-1 whitespace-nowrap font-mono font-bold text-right">${esc(r.txt)}${r.wo ? ' <span class="text-xs text-gray-500 font-sans">(WO)</span>' : ''}</td>
+                    <td class="p-1 whitespace-nowrap text-[11px] text-gray-500 text-right">${esc([fechaCorta(r.d), r.hr, r.cancha ? 'C' + r.cancha : ''].filter(x => x).join(' · '))}</td></tr>`).join('')}
+                </tbody></table>`;
+        }).join('');
+        return `<div class="bg-white rounded-lg shadow overflow-hidden" style="border:2px solid ${c1}">
+            <div class="flex items-center justify-between px-3 py-1 text-white font-bold" style="background:${c1}"><span>${esc(catTitulo(cat))}</span><span class="text-xs font-normal opacity-90">${R.length} partido(s)</span></div>
+            <div class="p-2">${cuerpo}</div></div>`;
+    }).filter(x => x);
+    return `<div>${cab}<div class="grid grid-cols-1 ${kiosko ? 'lg:grid-cols-2 2xl:grid-cols-3' : 'xl:grid-cols-2'} gap-3 items-start">${bloques.join('')}</div></div>`;
 }
 function htmlPosiciones(kiosko) {
     let T = (db.ajustes.torneo || '').trim() || 'Torneo', bloques = [];
