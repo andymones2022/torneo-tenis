@@ -39,6 +39,9 @@
         .score-box:disabled, .name-edit:disabled, select:disabled { opacity: 1; color: #374151; -webkit-text-fill-color: #374151; }
         .name-edit:disabled:hover { border-color: transparent; background: transparent; }
         .win-row { background-color: #dcfce7 !important; font-weight: bold; }
+        @keyframes parpadeoEmpate { 0%, 100% { background-color: #fef9c3; } 50% { background-color: #fde047; } }
+        tr.empate-pct, tr.empate-pct td { animation: parpadeoEmpate 1.6s ease-in-out infinite; }
+        @media print { tr.empate-pct, tr.empate-pct td { animation: none; background-color: #fef9c3; } }
         input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         input[type="number"] { -moz-appearance: textfield; }
         /* Vistas: clásica renovada y tipo app */
@@ -1069,6 +1072,17 @@ function calcGroup(g, cat, modo) {
     return { stats, played, total };
 }
 
+/* Grupo ya terminado: parejas con los mismos partidos ganados y el mismo % a la vista (redondeado).
+   Devuelve el conjunto de slots empatados; vacío si el grupo no ha terminado o no hay empate. */
+function empatesPct(t) {
+    let out = new Set();
+    if (!t || !t.total || t.played < t.total) return out;
+    let L = t.stats.filter(x => !x.baja);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++)
+        if (L[i].pg === L[j].pg && Math.round(L[i].pct) === Math.round(L[j].pct)) { out.add(L[i].slot); out.add(L[j].slot); }
+    return out;
+}
+const NOTA_EMPATE = 'Empate en porcentaje: se muestran decimales. Si siguen iguales, decide el enfrentamiento directo.';
 function computeCat(cat) {
     let activos = getActivos(db, cat), N = activos.length;
     let fmt = normFmt(db.formato[cat]);
@@ -5350,6 +5364,7 @@ function updateStandings(cat) {
     info.tables.forEach((t, gIdx) => {
         let tbody = document.getElementById(`std_${cat}_${GROUP_NAMES[gIdx]}`);
         if (!tbody) return;
+        let emp = empatesPct(t);
         tbody.innerHTML = t.stats.map((j, i) => {
             let clasifica = !j.baja && t.played > 0 && (numGroups === 1 ? i === 0 : (sembrados ? sembrados.has(j.slot) : i < 2));
             let estado = esCongelado(cat, j.slot)
@@ -5358,13 +5373,14 @@ function updateStandings(cat) {
                 <option value="">Activo</option><option value="sup" ${j.baja === 'sup' ? 'selected' : ''}>Baja: suprimir de la tabla</option><option value="wo" ${j.baja === 'wo' ? 'selected' : ''}>Baja: default a rivales</option><option value="cong">❄ Congelar: juega en otra categoría</option></select></td>`;
             if (j.baja) return `<tr class="bg-gray-100 text-gray-400 border-b"><td class="p-1">—</td><td class="p-1 text-left leading-tight whitespace-normal break-words line-through" style="min-width:110px;max-width:260px" title="${esc(j.nombre)}">${esc(j.nombre)} <span class="no-underline text-[10px] font-bold text-red-600" style="text-decoration:none;display:inline-block">BAJA${j.baja === 'sup' ? ' (suprimido)' : ''}</span></td>
                 <td class="p-1" colspan="${info.setsG ? 9 : 6}">${j.baja === 'sup' ? 'sus partidos no cuentan' : 'default a sus rivales'}</td>${estado}</tr>`;
-            return `<tr class="${clasifica ? 'win-row' : 'bg-white'} border-b">
+            let ep = emp.has(j.slot);
+            return `<tr class="${clasifica ? 'win-row' : 'bg-white'} border-b${ep ? ' empate-pct' : ''}"${ep ? ` title="${NOTA_EMPATE}"` : ''}>
                 <td class="p-1">${i + 1}</td><td class="p-1 text-left font-medium whitespace-normal break-words leading-tight text-gray-700" style="min-width:110px;max-width:260px" title="${esc(j.nombre)}">${esc(j.nombre)}${info.semb && info.semb[j.slot] ? ` <span class="text-[10px] font-bold bg-green-100 text-green-800 rounded px-1" title="Sembrado número ${info.semb[j.slot]}">S${info.semb[j.slot]}</span>` : ''}</td>
-                <td class="p-1">${j.pj}</td><td class="p-1">${j.pg}</td><td class="p-1">${Math.max(0, j.pj - j.pg)}</td><td class="p-1">${j.wg}</td><td class="p-1">${j.lg}</td><td class="p-1 font-bold text-green-800">${j.pct.toFixed(1)}%</td>
-                ${info.setsG ? `<td class="p-1 bg-blue-50/50 text-gray-600">${j.jgw}</td><td class="p-1 bg-blue-50/50 text-gray-600">${j.jgl}</td><td class="p-1 font-bold text-blue-800 bg-blue-50/50">${j.pct_j.toFixed(1)}%</td>` : ''}
+                <td class="p-1">${j.pj}</td><td class="p-1">${j.pg}</td><td class="p-1">${Math.max(0, j.pj - j.pg)}</td><td class="p-1">${j.wg}</td><td class="p-1">${j.lg}</td><td class="p-1 font-bold text-green-800">${j.pct.toFixed(emp.size ? 2 : 1)}%</td>
+                ${info.setsG ? `<td class="p-1 bg-blue-50/50 text-gray-600">${j.jgw}</td><td class="p-1 bg-blue-50/50 text-gray-600">${j.jgl}</td><td class="p-1 font-bold text-blue-800 bg-blue-50/50">${j.pct_j.toFixed(emp.size ? 2 : 1)}%</td>` : ''}
                 ${estado}
             </tr>`;
-        }).join('');
+        }).join('') + (emp.size ? `<tr><td colspan="${info.setsG ? 12 : 9}" class="p-1 text-[11px] text-amber-800 bg-amber-50 text-left">⚠️ ${NOTA_EMPATE}</td></tr>` : '');
     });
 
     let champEl = document.getElementById(`win_f_${cat}`);
@@ -5826,13 +5842,14 @@ function htmlPosiciones(kiosko) {
     catsActivas().forEach(cat => {
         let info = computeCat(cat); if (!info.N || !info.tables.length) return;
         info.tables.forEach((t, gi) => {
+            let emp = empatesPct(t);
             bloques.push(`<div class="bg-white rounded shadow border-t-4 border-green-600 p-2">
                 <div class="font-bold text-green-800 text-sm mb-1">${esc(catTitulo(cat))}${info.numGroups > 1 ? ' · ' + esc(gNombre(cat, gi)) : ''}</div>
                 <table class="w-full text-xs border-collapse"><thead><tr class="text-gray-500 text-left"><th class="p-0.5">#</th><th class="p-0.5">Jugador</th><th class="p-0.5 text-center" title="Partidos jugados">PJ</th><th class="p-0.5 text-center" title="Partidos ganados">PG</th><th class="p-0.5 text-center" title="Partidos perdidos">PP</th><th class="p-0.5 text-center" title="Juegos ganados - juegos perdidos">Juegos</th><th class="p-0.5 text-center" title="Porcentaje de ${info.setsG ? 'sets' : 'juegos'} ganados">%</th></tr></thead><tbody>
-                ${t.stats.map((j, i) => `<tr class="border-t ${i === 0 && t.played ? 'bg-green-50 font-bold' : ''}">
+                ${t.stats.map((j, i) => `<tr class="border-t ${i === 0 && t.played ? 'bg-green-50 font-bold' : ''}${emp.has(j.slot) ? ' empate-pct' : ''}"${emp.has(j.slot) ? ` title="${NOTA_EMPATE}"` : ''}>
                     <td class="p-0.5 text-gray-500">${i + 1}</td><td class="p-0.5">${esc(j.nombre)}${j.baja ? ' <span class="text-[10px] text-red-600">baja</span>' : ''}</td>
-                    <td class="p-0.5 text-center">${j.pj}</td><td class="p-0.5 text-center">${j.pg}</td><td class="p-0.5 text-center">${Math.max(0, j.pj - j.pg)}</td><td class="p-0.5 text-center whitespace-nowrap">${info.setsG ? (j.jgw || 0) + '-' + (j.jgl || 0) : (j.wg || 0) + '-' + (j.lg || 0)}</td><td class="p-0.5 text-center">${Math.round(j.pct || 0)}%</td></tr>`).join('')}
-                </tbody></table></div>`);
+                    <td class="p-0.5 text-center">${j.pj}</td><td class="p-0.5 text-center">${j.pg}</td><td class="p-0.5 text-center">${Math.max(0, j.pj - j.pg)}</td><td class="p-0.5 text-center whitespace-nowrap">${info.setsG ? (j.jgw || 0) + '-' + (j.jgl || 0) : (j.wg || 0) + '-' + (j.lg || 0)}</td><td class="p-0.5 text-center">${emp.size ? (j.pct || 0).toFixed(2) : Math.round(j.pct || 0)}%</td></tr>`).join('')}
+                </tbody></table>${emp.size ? `<div class="text-[10px] text-amber-800 bg-amber-50 rounded px-1 mt-1">⚠️ ${NOTA_EMPATE}</div>` : ''}</div>`);
         });
     });
     let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
