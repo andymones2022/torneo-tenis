@@ -5852,7 +5852,37 @@ function arrancarKiosko() {
     pintarKiosko();
     setInterval(pintarKiosko, 60000);
 }
-/* ---------- Pantalla rotativa (?v=carrusel): posiciones → resultados → video, en ciclo ----------
+/* Rol de juegos: los partidos que faltan por jugar, con día, hora y cancha (hoy en adelante) */
+function htmlRolJuegos(kiosko) {
+    let T = (db.ajustes.torneo || '').trim() || 'Torneo', hoy = new Date(), MAX = 60;
+    let hoyS = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+    let L = todosLosPartidos().filter(m => !m.score).map(m => Object.assign({}, m, { hr: (db.horario[m.cat] || {})[m.key] || {} }))
+        .filter(m => m.hr.d && m.hr.h && String(m.hr.d) >= hoyS)
+        .sort((a, b) => (a.hr.d + ' ' + a.hr.h).localeCompare(b.hr.d + ' ' + b.hr.h) || String(a.hr.c).localeCompare(String(b.hr.c), 'es', { numeric: true }));
+    let total = L.length; L = L.slice(0, MAX);
+    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    const dia = d => { let p = String(d).split('-').map(Number); let x = new Date(p[0], p[1] - 1, p[2]); return (d === hoyS ? 'Hoy · ' : '') + DIAS[x.getDay()] + ' ' + p[2] + '/' + String(p[1]).padStart(2, '0'); };
+    let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
+        <h2 class="text-xl font-bold text-green-700">🗓️ Rol de juegos${kiosko ? ' · ' + esc(T) : ''}</h2>
+        <span class="text-sm text-gray-500">${total} partido(s) por jugar${total > MAX ? ' · se muestran los próximos ' + MAX : ''}</span>
+        ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : ''}</div>`;
+    if (!L.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">No hay partidos programados pendientes.</p></div>`;
+    let html = '', diaAnt = '';
+    L.forEach(m => {
+        if (m.hr.d !== diaAnt) {
+            if (diaAnt) html += '</tbody></table>';
+            diaAnt = m.hr.d;
+            html += `<div class="font-bold text-green-800 bg-green-50 rounded px-2 py-1 mt-2 capitalize">${esc(dia(m.hr.d))}</div>
+                <table class="w-full text-sm border-collapse"><tbody>`;
+        }
+        html += `<tr class="border-b"><td class="p-1 font-bold whitespace-nowrap w-16">${esc(m.hr.h)}</td><td class="p-1 whitespace-nowrap text-gray-600 w-24">${m.hr.c ? 'Cancha ' + esc(m.hr.c) : ''}</td>
+            <td class="p-1 whitespace-nowrap text-xs text-gray-600">${esc(catTitulo(m.cat))}<span class="block text-[10px]">${esc(m.fase)}</span></td>
+            <td class="p-1"><b>${esc(m.j1)}</b> <span class="text-gray-400">vs</span> <b>${esc(m.j2)}</b></td></tr>`;
+    });
+    html += '</tbody></table>';
+    return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}${html}</div>`;
+}
+/* ---------- Pantalla rotativa (?v=carrusel): posiciones → resultados → rol de juegos → video, en ciclo (cada una opcional) ----------
    Los videos se cargan desde la computadora que tiene la pantalla y se guardan en ESE navegador
    (IndexedDB): no se suben a internet ni los ven otros. */
 const CAR = { seg: 15, idx: -1, vid: 0, timer: null, raf: null, videos: [], sonido: false, pausa: false, info: '' };
@@ -5904,11 +5934,18 @@ function carPintarLista() {
     let n = document.getElementById('car_nv'); if (n) n.textContent = CAR.videos.length + '/' + CAR_MAXV;
 }
 /* La secuencia: posiciones, resultados y un video (cada vuelta el siguiente) */
-function carSecuencia() { let s = ['posiciones', 'resultados']; if (CAR.videos.length) s.push('video'); return s; }
+const CAR_PANT = [['posiciones', '🏅 Posiciones'], ['resultados', '📣 Resultados'], ['rol', '🗓️ Rol de juegos'], ['video', '🎬 Videos']];
+function carActiva(k) { return carLS('on_' + k, k === 'rol' ? '0' : '1') === '1'; }
+function carSecuencia() {
+    let s = CAR_PANT.map(x => x[0]).filter(k => k !== 'video' && carActiva(k));
+    if (!s.length) s = ['posiciones'];
+    if (CAR.videos.length && carActiva('video')) s.push('video');
+    return s;
+}
 function carPintarInfo(forzar) {
     let el = document.getElementById('car_info'); if (!el || !CAR.info) return;
     if (!forzar && el.dataset.scroll === '1') return;   /* no se repinta a media animación */
-    el.innerHTML = CAR.info === 'resultados' ? htmlResultados(true) : htmlPosiciones(true);
+    el.innerHTML = CAR.info === 'resultados' ? htmlResultados(true) : CAR.info === 'rol' ? htmlRolJuegos(true) : htmlPosiciones(true);
 }
 function carLimpiar() {
     clearTimeout(CAR.timer); CAR.timer = null;
@@ -5986,6 +6023,9 @@ function arrancarCarrusel() {
                     <input id="car_seg" type="range" min="5" max="120" step="5" value="${CAR.seg}" class="flex-1 accent-green-700">
                     <b id="car_segv" class="w-14 text-right">${CAR.seg} s</b></label>
             </div>
+            <div class="flex flex-wrap items-center gap-3 mt-2"><span class="text-gray-600">Mostrar:</span>
+                ${CAR_PANT.map(([k, t]) => `<label class="flex items-center gap-1"><input type="checkbox" class="car-on" data-k="${k}" ${carActiva(k) ? 'checked' : ''}> ${t}</label>`).join('')}
+            </div>
             <div class="flex flex-wrap items-center gap-2 mt-2">
                 <label class="rounded bg-green-700 hover:bg-green-800 text-white px-3 py-1 font-bold cursor-pointer">➕ Agregar videos<input id="car_file" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.ogv" multiple class="hidden"></label>
                 <span class="text-gray-500">videos <b id="car_nv">0/${CAR_MAXV}</b> · se reproducen completos, uno en cada vuelta</span>
@@ -6013,6 +6053,12 @@ function arrancarCarrusel() {
     };
     $('car_full').onclick = () => { let el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); };
     $('car_gear').onclick = carDespertar;
+    document.querySelectorAll('.car-on').forEach(cb => cb.onchange = () => {
+        carLSset('on_' + cb.dataset.k, cb.checked ? '1' : '0');
+        if (!carSecuencia().includes(carSecuencia()[CAR.idx] || '')) CAR.idx = -1;
+        let actual = CAR.info && !$('car_info').classList.contains('oculto') ? CAR.info : 'video';
+        if (!cb.checked && cb.dataset.k === actual) { CAR.idx = -1; carSiguiente(); }
+    });
     $('car_lista').onclick = e => { let b = e.target.closest('.car-quitar'); if (b) carQuitar(b.dataset.id); };
     ['mousemove', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, carDespertar, { passive: true }));
     document.addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'ArrowRight') $('car_sig').click(); if (e.key === 'ArrowLeft') $('car_ant').click(); if (e.key === ' ') { e.preventDefault(); $('car_pau').click(); } });
