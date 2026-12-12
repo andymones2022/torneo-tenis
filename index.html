@@ -5807,7 +5807,7 @@ function htmlResultados(kiosko) {
         let [c1, c2] = colorCat(cat), grupos = [...new Set(R.map(r => r.gi))].sort((x, y) => x - y), varios = computeCat(cat).numGroups > 1;
         let cuerpo = grupos.map(gi => {
             let G = R.filter(r => r.gi === gi);
-            return `${varios ? `<div class="text-xs font-bold uppercase tracking-wide px-2 py-0.5 mt-1 rounded" style="background:${c2};color:${c1};border-left:4px solid ${c1}">${esc(G[0].grupo)}</div>` : ''}
+            return `${varios ? `<div class="text-xs font-bold uppercase tracking-wide px-2 py-0.5 mt-1 rounded" style="background:${c2};color:${c1};border-left:4px solid ${c1}">${esc(/^grupo/i.test(G[0].grupo) ? G[0].grupo : 'Grupo ' + G[0].grupo)}</div>` : ''}
                 <table class="w-full text-sm border-collapse"><tbody>
                 ${G.map(r => `<tr class="border-b border-gray-100">
                     <td class="p-1"><span class="${r.w === 1 ? 'font-bold' : 'text-gray-600'}" style="${r.w === 1 ? 'color:' + c1 : ''}">${esc(r.a)}</span> <span class="text-gray-400">vs</span> <span class="${r.w === 2 ? 'font-bold' : 'text-gray-600'}" style="${r.w === 2 ? 'color:' + c1 : ''}">${esc(r.b)}</span></td>
