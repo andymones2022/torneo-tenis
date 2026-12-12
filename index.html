@@ -39,6 +39,7 @@
         .score-box:disabled, .name-edit:disabled, select:disabled { opacity: 1; color: #374151; -webkit-text-fill-color: #374151; }
         .name-edit:disabled:hover { border-color: transparent; background: transparent; }
         .win-row { background-color: #dcfce7 !important; font-weight: bold; }
+        tr.clasif-pos td { background-color: #dbeafe; }
         @keyframes parpadeoEmpate { 0%, 100% { background-color: #fef9c3; } 50% { background-color: #fde047; } }
         tr.empate-pct, tr.empate-pct td { animation: parpadeoEmpate 1.6s ease-in-out infinite; }
         @media print { tr.empate-pct, tr.empate-pct td { animation: none; background-color: #fef9c3; } }
@@ -5841,12 +5842,16 @@ function htmlPosiciones(kiosko) {
     let T = (db.ajustes.torneo || '').trim() || 'Torneo', bloques = [];
     catsActivas().forEach(cat => {
         let info = computeCat(cat); if (!info.N || !info.tables.length) return;
+        /* los mismos clasificados que marca la tabla de la categoría */
+        let rb = null; try { rb = info.numGroups > 1 ? resolveBracket(cat, info) : null; } catch (e) {}
+        let sembrados = rb && rb.seeds ? new Set(rb.seeds.orden.filter(x => x).map(x => x.slot)) : null;
         info.tables.forEach((t, gi) => {
             let emp = empatesPct(t);
+            const clasif = (j, i) => !j.baja && t.played > 0 && (info.numGroups === 1 ? i === 0 : (sembrados ? sembrados.has(j.slot) : i < 2));
             bloques.push(`<div class="bg-white rounded shadow border-t-4 border-green-600 p-2">
                 <div class="font-bold text-green-800 text-sm mb-1">${esc(catTitulo(cat))}${info.numGroups > 1 ? ' · ' + esc(gNombre(cat, gi)) : ''}</div>
                 <table class="w-full text-xs border-collapse"><thead><tr class="text-gray-500 text-left"><th class="p-0.5">#</th><th class="p-0.5">Jugador</th><th class="p-0.5 text-center" title="Partidos jugados">PJ</th><th class="p-0.5 text-center" title="Partidos ganados">PG</th><th class="p-0.5 text-center" title="Partidos perdidos">PP</th><th class="p-0.5 text-center" title="Juegos ganados - juegos perdidos">Juegos</th><th class="p-0.5 text-center" title="Porcentaje de ${info.setsG ? 'sets' : 'juegos'} ganados">%</th></tr></thead><tbody>
-                ${t.stats.map((j, i) => `<tr class="border-t ${i === 0 && t.played ? 'bg-green-50 font-bold' : ''}${emp.has(j.slot) ? ' empate-pct' : ''}"${emp.has(j.slot) ? ` title="${NOTA_EMPATE}"` : ''}>
+                ${t.stats.map((j, i) => `<tr class="border-t ${clasif(j, i) ? 'clasif-pos font-bold' : ''}${emp.has(j.slot) ? ' empate-pct' : ''}"${clasif(j, i) && !emp.has(j.slot) ? ' title="Clasificado"' : ''}${emp.has(j.slot) ? ` title="${NOTA_EMPATE}"` : ''}>
                     <td class="p-0.5 text-gray-500">${i + 1}</td><td class="p-0.5">${esc(j.nombre)}${j.baja ? ' <span class="text-[10px] text-red-600">baja</span>' : ''}</td>
                     <td class="p-0.5 text-center">${j.pj}</td><td class="p-0.5 text-center">${j.pg}</td><td class="p-0.5 text-center">${Math.max(0, j.pj - j.pg)}</td><td class="p-0.5 text-center whitespace-nowrap">${info.setsG ? (j.jgw || 0) + '-' + (j.jgl || 0) : (j.wg || 0) + '-' + (j.lg || 0)}</td><td class="p-0.5 text-center">${emp.size ? (j.pct || 0).toFixed(2) : Math.round(j.pct || 0)}%</td></tr>`).join('')}
                 </tbody></table>${emp.size ? `<div class="text-[10px] text-amber-800 bg-amber-50 rounded px-1 mt-1">⚠️ ${NOTA_EMPATE}</div>` : ''}</div>`);
@@ -5855,6 +5860,7 @@ function htmlPosiciones(kiosko) {
     let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
         <h2 class="text-xl font-bold text-green-700">🏅 Tablas de posiciones${kiosko ? ' · ' + esc(T) : ''}</h2>
         <span class="text-sm text-gray-500">${bloques.length} tabla(s)</span>
+        <span class="text-xs rounded px-2 py-0.5" style="background:#dbeafe">clasificados</span>
         ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : '<span class="ml-auto"></span>' + htmlBotonVista('posiciones')}</div>`;
     if (!bloques.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">Todavía no hay categorías con jugadores suficientes.</p></div>`;
     return `<div>${cab}<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${bloques.join('')}</div></div>`;
