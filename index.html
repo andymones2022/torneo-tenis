@@ -172,6 +172,7 @@
         <button id="btn_Perfiles" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Perfiles')">🪪 Perfiles</button>
         <button id="btn_Jugadores" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Jugadores')">👥 Jugadores</button>
  <button id="btn_Programacion" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Programacion')">📅 Programación</button>
+        <button id="btn_Hoy" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Hoy')" title="Los partidos de hoy con hora, cancha y resultado">🗓️ Hoy</button>
         <button id="btn_Resultados" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Resultados')" title="Los marcadores de todas las categorías conforme se capturan">📣 Resultados</button>
         <button id="btn_Posiciones" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Posiciones')" title="Las tablas de todas las categorías en una sola pantalla">🏅 Posiciones</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
@@ -241,6 +242,7 @@
     <!-- Pestaña Programación de horarios y asignación de canchas -->
     <div id="tab_Programacion" class="tab-content"></div>
     <div id="tab_Resultados" class="tab-content"></div>
+    <div id="tab_Hoy" class="tab-content"></div>
     <div id="tab_Posiciones" class="tab-content"></div>
     <div id="tab_Simulador" class="tab-content"></div>
     <div id="tab_Inicio" class="tab-content"></div>
@@ -659,6 +661,7 @@ function pintarTabs() {
     pintarKiosko();
     let _a = tabActiva();
     if (_a === 'Resultados') renderResultados();
+    if (_a === 'Hoy') renderHoy();
     if (_a === 'Posiciones') renderPosiciones();
     if (_inscSig && _inscSig !== inscFirma() && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('nombres-input'))) renderInscripciones();
     let act = tabActiva(), activas = catsActivas();
@@ -1609,6 +1612,7 @@ function openTab(tabName) {
     if (tabName === 'Capturistas') pintarCapturistas();
     if (tabName === 'Programacion') renderProg();
     if (tabName === 'Resultados') renderResultados();
+    if (tabName === 'Hoy') renderHoy();
     if (tabName === 'Posiciones') renderPosiciones();
     if (tabName === 'Simulador') renderSimulador();
     if (tabName === 'Inicio') renderInicio();
@@ -5915,6 +5919,7 @@ function htmlPosiciones(kiosko) {
     return `<div>${cab}<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${bloques.join('')}</div></div>`;
 }
 function renderResultados() { let d = document.getElementById('tab_Resultados'); if (d) d.innerHTML = htmlResultados(false); }
+function renderHoy() { let d = document.getElementById('tab_Hoy'); if (d) d.innerHTML = htmlProgHoy(false); }
 function renderPosiciones() { let d = document.getElementById('tab_Posiciones'); if (d) d.innerHTML = htmlPosiciones(false); }
 /* Pantalla sola (?v=resultados o ?v=posiciones), para dejarla puesta en un monitor */
 var VISTA = '';   /* var: pintarTabs() puede correr antes de llegar aquí */
@@ -5922,12 +5927,12 @@ function pintarKiosko() {
     if (!VISTA) return;
     if (VISTA === 'carrusel') { carPintarInfo(false); return; }
     let d = document.getElementById('kiosko'); if (!d) return;
-    d.innerHTML = (VISTA === 'resultados' ? htmlResultados(true) : htmlPosiciones(true));
+    d.innerHTML = (VISTA === 'resultados' ? htmlResultados(true) : VISTA === 'hoy' ? htmlProgHoy(true) : htmlPosiciones(true));
 }
 function arrancarKiosko() {
     let v = '';
     try { v = (new URLSearchParams(location.search).get('v') || '').toLowerCase(); } catch (e) { v = ''; }
-    if (v !== 'resultados' && v !== 'posiciones' && v !== 'carrusel') return;
+    if (v !== 'resultados' && v !== 'posiciones' && v !== 'carrusel' && v !== 'hoy') return;
     VISTA = v;
     document.body.classList.add('kiosko');
     let d = document.createElement('div'); d.id = 'kiosko'; d.className = 'p-3';
@@ -5979,7 +5984,7 @@ function htmlProgHoy(kiosko) {
         <h2 class="text-xl font-bold text-green-700">📅 Programación de hoy${kiosko ? ' · ' + esc(T) : ''}</h2>
         <span class="text-sm text-gray-600 capitalize">${DIAS[hoy.getDay()]} ${hoy.getDate()} de ${MESES[hoy.getMonth()]}</span>
         <span class="text-sm text-gray-500">· ${L.length} partido(s) · ${jug} con resultado · ${L.length - jug} por jugar</span>
-        ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : ''}</div>`;
+        ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : '<span class="ml-auto"></span>' + htmlBotonVista('hoy')}</div>`;
     if (!L.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">No hay partidos programados para hoy.</p></div>`;
     let filas = L.map(m => {
         let [c1, c2] = colorCat(m.cat), w = 0;
@@ -5992,8 +5997,8 @@ function htmlProgHoy(kiosko) {
             <td class="p-1">${nom(m.j1, 1)} <span class="text-gray-400">vs</span> ${nom(m.j2, 2)}</td>
             <td class="p-1 whitespace-nowrap text-right">${m.score ? `<b class="font-mono">${esc(m.score)}</b>` : '<span class="text-xs rounded bg-amber-100 text-amber-800 px-2 py-0.5">por jugar</span>'}</td></tr>`;
     }).join('');
-    return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<table class="w-full text-sm border-collapse"><thead><tr class="text-left text-gray-500 text-xs border-b">
-        <th class="p-1">Hora</th><th class="p-1">Cancha</th><th class="p-1">Categoría</th><th class="p-1">Partido</th><th class="p-1 text-right">Resultado</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+    return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr class="text-left text-gray-500 text-xs border-b">
+        <th class="p-1">Hora</th><th class="p-1">Cancha</th><th class="p-1">Categoría</th><th class="p-1">Partido</th><th class="p-1 text-right">Resultado</th></tr></thead><tbody>${filas}</tbody></table></div></div>`;
 }
 /* ---------- Pantalla rotativa (?v=carrusel): posiciones → resultados → rol de juegos → video, en ciclo (cada una opcional) ----------
    Los videos se cargan desde la computadora que tiene la pantalla y se guardan en ESE navegador
@@ -6287,7 +6292,8 @@ function menuApp(k) {
         } else if (nube.activa && !nube.user) {
             it.push(['<b>🔑 Entrar como administrador o capturista</b><br><span class="text-xs text-gray-500">Para autorizar inscripciones, emparejar y capturar</span>', 'cerrarSheet();abrirLogin()']);
         }
-        it.push(['📣 Resultados', "irTab('Resultados')"], ['🏅 Tablas de posiciones', "irTab('Posiciones')"],
+        it.push(['🗓️ Programación de hoy', "irTab('Hoy')"], ['📺 Pantalla del torneo<br><span class="text-xs text-gray-500">Posiciones, resultados y programación rotando</span>', "cerrarSheet();abrirEnlace(location.pathname + '?v=carrusel', true, 'vista_carrusel')"],
+            ['📣 Resultados', "irTab('Resultados')"], ['🏅 Tablas de posiciones', "irTab('Posiciones')"],
             ['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
         if (window.pwaPuedeInstalar && pwaPuedeInstalar()) it.unshift(['📲 Instalar la app en este dispositivo', 'cerrarSheet();pwaInstalar()']);
         it.push(['🧾 Resumen PDF', 'cerrarSheet();resumenPDF()'], ['🖥 Cambiar a vista clásica (todo en pantalla)', "cerrarSheet();setVista('clasica')"]);
