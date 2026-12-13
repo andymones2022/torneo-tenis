@@ -40,6 +40,7 @@
         .name-edit:disabled:hover { border-color: transparent; background: transparent; }
         .win-row { background-color: #dcfce7 !important; font-weight: bold; }
         tr.clasif-pos td { background-color: #dbeafe; }
+        .match-container.falta-captura { background-color: #fef08a !important; border-color: #eab308 !important; box-shadow: 0 0 0 2px #facc15; }
         @keyframes parpadeoEmpate { 0%, 100% { background-color: #fef9c3; } 50% { background-color: #fde047; } }
         tr.empate-pct, tr.empate-pct td { animation: parpadeoEmpate 1.6s ease-in-out infinite; }
         @media print { tr.empate-pct, tr.empate-pct td { animation: none; background-color: #fef9c3; } }
@@ -1193,9 +1194,22 @@ function getCandidates(info) {
 }
 
 /* Resuelve quién ocupa cada lugar del cuadro y quién gana cada partido */
+/* Cruces fijados por el comité organizador: db.manual[cat].fijo = { Q1: 'slotA,slotB', ... }.
+   Mandan sobre lo que digan las tablas (p. ej. si faltan marcadores de grupo por capturar). */
+function fijoDe(cat) {
+    let f = ((db.manual || {})[cat] || {}).fijo, map = {}, slots = new Set();
+    if (!f || typeof f !== 'object') return null;
+    Object.keys(f).forEach(k => {
+        let p = String(f[k] || '').split(',').map(x => parseInt(x)).filter(x => !isNaN(x));
+        if (p.length === 2 && db.jugadores[cat][p[0]] && db.jugadores[cat][p[1]]) { map[k] = p; p.forEach(x => slots.add(x)); }
+    });
+    return Object.keys(map).length ? { map, slots } : null;
+}
+function comiteCerro(cat) { let m = (db.manual || {})[cat] || {}; return !!(m.comite || fijoDe(cat)); }
 function resolveBracket(cat, info) {
-    let seeds = computeSeeds(cat, info), winners = {}, sides = {};
+    let seeds = computeSeeds(cat, info), winners = {}, sides = {}, fijo = fijoDe(cat);
     const BYE = { bye: true };
+    const deFijo = sl => ({ slot: sl, nombre: db.jugadores[cat][sl], prov: false, de: 'fijado por el comité' });
     const resolve = src => {
         if (src.t === 'g') {
             let t = info.tables[src.g];
@@ -1211,7 +1225,9 @@ function resolveBracket(cat, info) {
         return winners[src.m] || null;
     };
     getBracket(info.numGroups).forEach(r => r.matches.forEach(([key, s1, s2]) => {
-        let a = resolve(s1), b = resolve(s2), w = 0, gana = null;
+        let a, b, w = 0, gana = null;
+        if (fijo && fijo.map[key]) { a = deFijo(fijo.map[key][0]); b = deFijo(fijo.map[key][1]); }
+        else { a = resolve(s1); b = resolve(s2); }
         if (a && b) {
             if (a.bye && b.bye) gana = BYE;
             else if (a.bye) { gana = b; w = 2; }       // sin rival: pasa directo
@@ -1230,6 +1246,13 @@ function resolveBracket(cat, info) {
 function pintarSiembra(cat, info, seeds) {
     let cont = document.getElementById(`siembra_${cat}`);
     if (!cont) return;
+    if (fijoDe(cat)) {
+        cont.innerHTML = `<div class="mb-3 text-xs border border-amber-300 bg-amber-50 rounded p-2 text-center">
+            🔒 <b>Cruces fijados por el comité organizador.</b> El cuadro se arma con lo que determinó el comité, aunque falten marcadores de grupo
+            (marcados en amarillo); al capturarlos las tablas se actualizan pero los cruces no cambian.
+            <button class="solo-admin fijo-quitar ml-2 underline text-amber-900" data-cat="${cat}">Quitar y volver a calcular por tablas</button></div>`;
+        return;
+    }
     if (!usaSiembra(info.numGroups)) { cont.innerHTML = ''; return; }
     if (!seeds) { cont.innerHTML = `<p class="text-xs text-center text-gray-500 mb-3">La siembra se calcula cuando todos los grupos tengan resultados: el mejor clasificado juega contra el peor, el 2º contra el penúltimo, y así sucesivamente.</p>`; return; }
     let u = info.setsG ? 'sets' : 'juegos';
@@ -5354,13 +5377,25 @@ function htmlCongelados(cat) {
         </div>`).join('') + '</div>' : ''}
     </div>`;
 }
+/* Partidos de grupo sin marcador en una categoría que el comité ya cerró: se pintan de amarillo para capturarlos */
+function marcarPendientes(cat) {
+    let on = comiteCerro(cat);
+    document.querySelectorAll(`.match-container[data-cat="${cat}"]`).forEach(mc => {
+        let k = mc.dataset.key || '';
+        let falta = on && isGroupKey(k) && !String((db.scores[cat] || {})[k] || '').trim();
+        mc.classList.toggle('falta-captura', falta);
+        mc.title = falta ? 'Falta capturar este marcador (la fase de grupos ya la cerró el comité)' : (mc.title === 'Falta capturar este marcador (la fase de grupos ya la cerró el comité)' ? '' : mc.title);
+    });
+}
 function updateStandings(cat) {
     let info = computeCat(cat);
     if (info.N < 3) return;
     let numGroups = info.numGroups;
+    marcarPendientes(cat);
 
     let rb = numGroups > 1 ? resolveBracket(cat, info) : null;
-    let sembrados = rb && rb.seeds ? new Set(rb.seeds.orden.filter(x => x).map(x => x.slot)) : null;
+    let fijoCat = fijoDe(cat);
+    let sembrados = fijoCat ? fijoCat.slots : (rb && rb.seeds ? new Set(rb.seeds.orden.filter(x => x).map(x => x.slot)) : null);
 
     info.tables.forEach((t, gIdx) => {
         let tbody = document.getElementById(`std_${cat}_${GROUP_NAMES[gIdx]}`);
@@ -5686,6 +5721,10 @@ document.addEventListener('click', e => {
         [slots[i], slots[j]] = [slots[j], slots[i]];
         db.siembra[cat] = slots; saveDB(); updateStandings(cat); return;
     }
+    if (t.classList.contains('fijo-quitar')) {
+        if (!confirm('¿Quitar los cruces fijados por el comité? El cuadro se volverá a armar con las tablas.')) return;
+        let c = t.dataset.cat; delete db.manual[c].fijo; saveDB(); updateStandings(c); return;
+    }
     if (t.classList.contains('seed-reset')) { db.siembra[t.dataset.cat] = null; saveDB(); updateStandings(t.dataset.cat); return; }
     if (t.classList.contains('cap-btn')) { accionCapturista(t.dataset.acc, t.dataset.uid); return; }
     if (t.classList.contains('abrir-vista')) {
@@ -5844,7 +5883,8 @@ function htmlPosiciones(kiosko) {
         let info = computeCat(cat); if (!info.N || !info.tables.length) return;
         /* los mismos clasificados que marca la tabla de la categoría */
         let rb = null; try { rb = info.numGroups > 1 ? resolveBracket(cat, info) : null; } catch (e) {}
-        let sembrados = rb && rb.seeds ? new Set(rb.seeds.orden.filter(x => x).map(x => x.slot)) : null;
+        let fj = fijoDe(cat);
+        let sembrados = fj ? fj.slots : (rb && rb.seeds ? new Set(rb.seeds.orden.filter(x => x).map(x => x.slot)) : null);
         info.tables.forEach((t, gi) => {
             let emp = empatesPct(t);
             const clasif = (j, i) => !j.baja && t.played > 0 && (info.numGroups === 1 ? i === 0 : (sembrados ? sembrados.has(j.slot) : i < 2));
