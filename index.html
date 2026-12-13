@@ -4687,11 +4687,14 @@ function fechaLarga(d) {
 
 /* Jornadas de un grupo (todos contra todos): en cada jornada nadie juega dos veces */
 function jornadas(g) {
+    /* cada pareja va en el mismo orden que en la cuadrícula de captura (orden del grupo), así la clave
+       del partido es la misma aquí, en la captura y en los horarios aunque el grupo se haya armado a mano */
+    let pos = new Map(g.map((p, i) => [p, i]));
     let arr = g.slice(); if (arr.length % 2) arr.push(null);
     let n = arr.length, out = [];
     for (let r = 0; r < n - 1; r++) {
         let jor = [];
-        for (let i = 0; i < n / 2; i++) { let a = arr[i], b = arr[n - 1 - i]; if (a && b) jor.push(a.slot < b.slot ? [a, b] : [b, a]); }
+        for (let i = 0; i < n / 2; i++) { let a = arr[i], b = arr[n - 1 - i]; if (a && b) jor.push(pos.get(a) < pos.get(b) ? [a, b] : [b, a]); }
         out.push(jor);
         arr.splice(1, 0, arr.pop());
     }
