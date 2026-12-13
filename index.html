@@ -3120,7 +3120,7 @@ function cierreVencido(T) {
 function insAbierta(T) { return !!T && T.estado === 'Inscripciones abiertas' && !cierreVencido(T); }
 /* El torneo ya se está jugando: llegó su primer día o ya hay partidos programados para hoy o antes */
 function torneoEnJuego(T) {
-    let hoy = fechaISO(new Date());
+    let hoy = horaTorneo().iso;
     if (T && T.f1 && hoy >= String(T.f1).slice(0, 10)) return true;
     try { return catsActivas().some(c => Object.values(db.horario[c] || {}).some(h => h && h.d && String(h.d) <= hoy)); } catch (e) { return false; }
 }
@@ -5951,8 +5951,8 @@ function arrancarKiosko() {
 }
 /* Rol de juegos: los partidos que faltan por jugar, con día, hora y cancha (hoy en adelante) */
 function htmlRolJuegos(kiosko) {
-    let T = (db.ajustes.torneo || '').trim() || 'Torneo', hoy = new Date(), MAX = 60;
-    let hoyS = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+    let T = (db.ajustes.torneo || '').trim() || 'Torneo', MAX = 60;
+    let hoyS = horaTorneo().iso;
     let L = todosLosPartidos().filter(m => !m.score).map(m => Object.assign({}, m, { hr: (db.horario[m.cat] || {})[m.key] || {} }))
         .filter(m => m.hr.d && m.hr.h && String(m.hr.d) >= hoyS)
         .sort((a, b) => (a.hr.d + ' ' + a.hr.h).localeCompare(b.hr.d + ' ' + b.hr.h) || String(a.hr.c).localeCompare(String(b.hr.c), 'es', { numeric: true }));
@@ -5980,6 +5980,17 @@ function htmlRolJuegos(kiosko) {
     return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}${html}</div>`;
 }
 /* Programación del día de hoy: todos los partidos con fecha de hoy (jugados y por jugar), por hora y cancha */
+/* Fecha y hora del lugar del torneo (centro de México), aunque la computadora o el teléfono tenga otra zona horaria */
+const ZONA_TORNEO = 'America/Mexico_City';
+function horaTorneo() {
+    let d = new Date();
+    try {
+        let p = {}; new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_TORNEO, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' })
+            .formatToParts(d).forEach(x => p[x.type] = x.value);
+        let iso = p.year + '-' + p.month + '-' + p.day, h = parseInt(p.hour) % 24, m = parseInt(p.minute);
+        return { iso, min: h * 60 + m, hh: String(h).padStart(2, '0') + ':' + p.minute, fecha: new Date(+p.year, +p.month - 1, +p.day) };
+    } catch (e) { return { iso: fechaISO(d), min: d.getHours() * 60 + d.getMinutes(), hh: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), fecha: d }; }
+}
 /* «Por hora actual»: lo de hoy se presenta según la hora; lo ya jugado de horas anteriores se oculta */
 function hoyAhoraOn() { try { return localStorage.getItem('tm_hoy_ahora') !== '0'; } catch (e) { return true; } }
 function setHoyAhora(on) { try { localStorage.setItem('tm_hoy_ahora', on ? '1' : '0'); } catch (e) {} if (typeof renderHoy === 'function') renderHoy(); if (typeof pintarKiosko === 'function') pintarKiosko(); if (typeof renderInicio === 'function' && tabActiva() === 'Inicio') renderInicio(); }
@@ -5996,8 +6007,8 @@ function estadoHora(m, ahoraMin, dur) {
 const ETQ_HORA = { enjuego: ['▶ En juego', '#dc2626', '#fee2e2'], atrasado: ['⏳ Pendiente', '#b45309', '#fef3c7'], proximo: ['⏭ Sigue', '#1d4ed8', '#dbeafe'], despues: ['por jugar', '#92400e', '#fef3c7'] };
 /* Programación del día de hoy: todos los partidos con fecha de hoy (jugados y por jugar), por hora y cancha */
 function htmlProgHoy(kiosko) {
-    let T = (db.ajustes.torneo || '').trim() || 'Torneo', hoy = new Date();
-    let hoyS = fechaISO(hoy), ahoraMin = hoy.getHours() * 60 + hoy.getMinutes(), dur = parseInt(db.prog.dur) || 60, porHora = hoyAhoraOn();
+    let T = (db.ajustes.torneo || '').trim() || 'Torneo', HT = horaTorneo(), hoy = HT.fecha;
+    let hoyS = HT.iso, ahoraMin = HT.min, dur = parseInt(db.prog.dur) || 60, porHora = hoyAhoraOn();
     const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     let todos = todosLosPartidos().map(m => Object.assign({}, m, { hr: (db.horario[m.cat] || {})[m.key] || {} }))
         .filter(m => String(m.hr.d) === hoyS)
@@ -6012,7 +6023,7 @@ function htmlProgHoy(kiosko) {
         const peso = { enjuego: 0, atrasado: 1, proximo: 2, despues: 3, jugado: 4 };
         L = L.slice().sort((a, b) => peso[a.est] - peso[b.est] || String(a.hr.h || '99').localeCompare(String(b.hr.h || '99')) || String(a.hr.c).localeCompare(String(b.hr.c), 'es', { numeric: true }));
     }
-    let hh = String(hoy.getHours()).padStart(2, '0') + ':' + String(hoy.getMinutes()).padStart(2, '0');
+    let hh = HT.hh;
     let interruptor = `<button class="rounded-full px-3 py-1 text-xs font-bold ${porHora ? 'bg-green-700 text-white' : 'bg-gray-200 text-gray-700'}" onclick="setHoyAhora(${porHora ? 'false' : 'true'})" title="Ordenar y mostrar según la hora actual">⏱ Por hora actual: ${porHora ? 'SÍ' : 'NO'}</button>`;
     let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
         <h2 class="text-xl font-bold text-green-700">📅 Programación de hoy${kiosko ? ' · ' + esc(T) : ''}</h2>
@@ -6346,7 +6357,7 @@ function menuApp(k) {
 
 /* Partidos con su horario, para el resumen y el inicio */
 function simInfoPartidos() {
-    let hoy = fechaISO(new Date()), L = [];
+    let hoy = horaTorneo().iso, L = [];
     try { L = todosLosPartidos(); } catch (e) { L = []; }
     L.forEach(m => { let h = (db.horario[m.cat] || {})[m.key] || {}; m.d = h.d || ''; m.h = h.h || ''; m.c = h.c || ''; m.hoy = m.d === hoy; m.jugado = !!m.score && (esWO(m.score) || /\d/.test(m.score)); });
     return L;
@@ -6387,7 +6398,7 @@ function renderInicio() {
     let yo = ''; try { yo = localStorage.getItem('tm_yo') || ''; } catch (e) {}
     let nombres = []; catsActivas().forEach(c => getActivos(db, c, true).forEach(p => { if (!nombres.includes(p.name)) nombres.push(p.name); })); nombres.sort((a, b) => a.localeCompare(b, 'es'));
     if (yo && !nombres.includes(yo)) yo = '';
-    let L = simInfoPartidos(), hoy = fechaISO(new Date());
+    let L = simInfoPartidos(), hoy = horaTorneo().iso;
     const orden = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || (a.h || '99:99').localeCompare(b.h || '99:99');
     const tarjeta = (m, prox) => {
         let rival = yo ? (m.j1 === yo ? m.j2 : m.j1) : '', cuando = m.d ? `${m.d === hoy ? 'Hoy' : fechaCorta(m.d)}${m.h ? ' · ' + m.h : ''}${m.c ? ' · ' + esc(m.c) : ''}` : 'Sin horario asignado';
@@ -6403,7 +6414,7 @@ function renderInicio() {
     let cardHoy = hoyTodos.length ? `<div class="mb-3 rounded-2xl p-4 text-white shadow" style="background:linear-gradient(135deg,#15803d,#166534)">
         <div class="flex items-center justify-between gap-2"><div><div style="font-size:1.3rem;font-weight:800">🗓️ Programación de hoy</div>
         <div class="text-sm opacity-90">${hoyTodos.length} partido(s) · ${hoyJug} con resultado · ${hoyTodos.length - hoyJug} por jugar</div></div></div>
-        <div class="mt-2 bg-white text-gray-800 rounded-lg divide-y">${hoyTodos.filter(m => !m.jugado).map(m => (m.est = estadoHora({ score: '', h: m.h }, new Date().getHours() * 60 + new Date().getMinutes(), parseInt(db.prog.dur) || 60), m)).sort((a, b) => ({ enjuego: 0, atrasado: 1, proximo: 2, despues: 3 })[a.est] - ({ enjuego: 0, atrasado: 1, proximo: 2, despues: 3 })[b.est] || (a.h || '99').localeCompare(b.h || '99')).slice(0, 6).map(m => `<div class="px-2 py-1.5 text-sm flex gap-2"><b class="w-12 flex-none text-green-800">${esc(m.h || '—')}${m.est !== 'despues' ? `<span class="block text-[10px] font-bold" style="color:${ETQ_HORA[m.est][1]}">${ETQ_HORA[m.est][0]}</span>` : ''}</b><span class="min-w-0"><span class="font-semibold">${esc(m.j1)}</span> <span class="text-gray-400">vs</span> <span class="font-semibold">${esc(m.j2)}</span><span class="block text-[11px] text-gray-500">${esc(catTitulo(m.cat))} · ${esc(m.fase)}${m.c ? ' · ' + esc(m.c) : ''}</span></span></div>`).join('') || '<div class="px-2 py-2 text-sm text-gray-600">Ya se jugaron todos los partidos de hoy.</div>'}</div>
+        <div class="mt-2 bg-white text-gray-800 rounded-lg divide-y">${hoyTodos.filter(m => !m.jugado).map(m => (m.est = estadoHora({ score: '', h: m.h }, horaTorneo().min, parseInt(db.prog.dur) || 60), m)).sort((a, b) => ({ enjuego: 0, atrasado: 1, proximo: 2, despues: 3 })[a.est] - ({ enjuego: 0, atrasado: 1, proximo: 2, despues: 3 })[b.est] || (a.h || '99').localeCompare(b.h || '99')).slice(0, 6).map(m => `<div class="px-2 py-1.5 text-sm flex gap-2"><b class="w-12 flex-none text-green-800">${esc(m.h || '—')}${m.est !== 'despues' ? `<span class="block text-[10px] font-bold" style="color:${ETQ_HORA[m.est][1]}">${ETQ_HORA[m.est][0]}</span>` : ''}</b><span class="min-w-0"><span class="font-semibold">${esc(m.j1)}</span> <span class="text-gray-400">vs</span> <span class="font-semibold">${esc(m.j2)}</span><span class="block text-[11px] text-gray-500">${esc(catTitulo(m.cat))} · ${esc(m.fase)}${m.c ? ' · ' + esc(m.c) : ''}</span></span></div>`).join('') || '<div class="px-2 py-2 text-sm text-gray-600">Ya se jugaron todos los partidos de hoy.</div>'}</div>
         <div class="mt-2 grid grid-cols-2 gap-2"><button class="rounded-lg bg-white text-green-800 font-bold py-2" onclick="openTab('Hoy')">Ver completa</button>
         <button class="rounded-lg bg-green-900/40 border border-white/50 font-bold py-2" onclick="abrirEnlace(location.pathname + '?v=carrusel', true, 'vista_carrusel')">📺 Pantalla del torneo</button></div></div>` : '';
     let html = `<div class="max-w-3xl mx-auto">${cardHoy}${cardIns}${window.pwaPuedeInstalar && pwaPuedeInstalar() ? '<button class="w-full mb-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg py-3 shadow-sm" onclick="pwaInstalar()">📲 Instalar la app en este dispositivo</button>' : ''}<div class="bg-white rounded-lg shadow-sm p-3 mb-3"><label class="text-xs font-semibold text-gray-600">Soy (para ver solo mis partidos)</label>
