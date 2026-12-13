@@ -1205,7 +1205,14 @@ function fijoDe(cat) {
     });
     return Object.keys(map).length ? { map, slots } : null;
 }
+/* Qué partidos de grupo debían estar ya jugados según el comité: todos (si fijó la fase final o comite = 1)
+   o sólo los de la lista (comite = 'P_1_2,P_3_4', p. ej. en un grupo único que sigue jugándose) */
 function comiteCerro(cat) { let m = (db.manual || {})[cat] || {}; return !!(m.comite || fijoDe(cat)); }
+function debiaJugarse(cat, k) {
+    let m = (db.manual || {})[cat] || {};
+    if (typeof m.comite === 'string' && m.comite.trim()) return m.comite.split(',').map(x => x.trim()).includes(k);
+    return comiteCerro(cat);
+}
 function resolveBracket(cat, info) {
     let seeds = computeSeeds(cat, info), winners = {}, sides = {}, fijo = fijoDe(cat);
     const BYE = { bye: true };
@@ -5379,10 +5386,9 @@ function htmlCongelados(cat) {
 }
 /* Partidos de grupo sin marcador en una categoría que el comité ya cerró: se pintan de amarillo para capturarlos */
 function marcarPendientes(cat) {
-    let on = comiteCerro(cat);
     document.querySelectorAll(`.match-container[data-cat="${cat}"]`).forEach(mc => {
         let k = mc.dataset.key || '';
-        let falta = on && isGroupKey(k) && !String((db.scores[cat] || {})[k] || '').trim();
+        let falta = isGroupKey(k) && debiaJugarse(cat, k) && !String((db.scores[cat] || {})[k] || '').trim();
         mc.classList.toggle('falta-captura', falta);
         mc.title = falta ? 'Falta capturar este marcador (la fase de grupos ya la cerró el comité)' : (mc.title === 'Falta capturar este marcador (la fase de grupos ya la cerró el comité)' ? '' : mc.title);
     });
