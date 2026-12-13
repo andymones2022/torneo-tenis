@@ -5980,33 +5980,64 @@ function htmlRolJuegos(kiosko) {
     return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}${html}</div>`;
 }
 /* Programación del día de hoy: todos los partidos con fecha de hoy (jugados y por jugar), por hora y cancha */
+/* «Por hora actual»: lo de hoy se presenta según la hora; lo ya jugado de horas anteriores se oculta */
+function hoyAhoraOn() { try { return localStorage.getItem('tm_hoy_ahora') !== '0'; } catch (e) { return true; } }
+function setHoyAhora(on) { try { localStorage.setItem('tm_hoy_ahora', on ? '1' : '0'); } catch (e) {} if (typeof renderHoy === 'function') renderHoy(); if (typeof pintarKiosko === 'function') pintarKiosko(); if (typeof renderInicio === 'function' && tabActiva() === 'Inicio') renderInicio(); }
+/* Estado de un partido de hoy según la hora: 'jugado', 'enjuego', 'atrasado', 'proximo' o 'despues' */
+function estadoHora(m, ahoraMin, dur) {
+    if (m.score) return 'jugado';
+    let t = aMin(m.hr ? m.hr.h : m.h);
+    if (isNaN(t)) return 'despues';
+    if (ahoraMin >= t + dur) return 'atrasado';
+    if (ahoraMin >= t) return 'enjuego';
+    if (t - ahoraMin <= dur) return 'proximo';
+    return 'despues';
+}
+const ETQ_HORA = { enjuego: ['▶ En juego', '#dc2626', '#fee2e2'], atrasado: ['⏳ Pendiente', '#b45309', '#fef3c7'], proximo: ['⏭ Sigue', '#1d4ed8', '#dbeafe'], despues: ['por jugar', '#92400e', '#fef3c7'] };
+/* Programación del día de hoy: todos los partidos con fecha de hoy (jugados y por jugar), por hora y cancha */
 function htmlProgHoy(kiosko) {
     let T = (db.ajustes.torneo || '').trim() || 'Torneo', hoy = new Date();
-    let hoyS = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+    let hoyS = fechaISO(hoy), ahoraMin = hoy.getHours() * 60 + hoy.getMinutes(), dur = parseInt(db.prog.dur) || 60, porHora = hoyAhoraOn();
     const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-    let L = todosLosPartidos().map(m => Object.assign({}, m, { hr: (db.horario[m.cat] || {})[m.key] || {} }))
+    let todos = todosLosPartidos().map(m => Object.assign({}, m, { hr: (db.horario[m.cat] || {})[m.key] || {} }))
         .filter(m => String(m.hr.d) === hoyS)
         .sort((a, b) => String(a.hr.h || '99').localeCompare(String(b.hr.h || '99')) || String(a.hr.c).localeCompare(String(b.hr.c), 'es', { numeric: true }) || String(a.cat).localeCompare(String(b.cat)));
-    let jug = L.filter(m => m.score).length;
+    todos.forEach(m => m.est = estadoHora(m, ahoraMin, dur));
+    let jug = todos.filter(m => m.score).length;
+    /* por hora actual: lo que se está jugando y lo que sigue arriba; lo ya jugado de horas pasadas se oculta (salvo lo de la última hora) */
+    let L = todos, ocultos = 0;
+    if (porHora) {
+        L = todos.filter(m => !(m.score && !isNaN(aMin(m.hr.h)) && aMin(m.hr.h) + 2 * dur <= ahoraMin));
+        ocultos = todos.length - L.length;
+        const peso = { enjuego: 0, atrasado: 1, proximo: 2, despues: 3, jugado: 4 };
+        L = L.slice().sort((a, b) => peso[a.est] - peso[b.est] || String(a.hr.h || '99').localeCompare(String(b.hr.h || '99')) || String(a.hr.c).localeCompare(String(b.hr.c), 'es', { numeric: true }));
+    }
+    let hh = String(hoy.getHours()).padStart(2, '0') + ':' + String(hoy.getMinutes()).padStart(2, '0');
+    let interruptor = `<button class="rounded-full px-3 py-1 text-xs font-bold ${porHora ? 'bg-green-700 text-white' : 'bg-gray-200 text-gray-700'}" onclick="setHoyAhora(${porHora ? 'false' : 'true'})" title="Ordenar y mostrar según la hora actual">⏱ Por hora actual: ${porHora ? 'SÍ' : 'NO'}</button>`;
     let cab = `<div class="flex flex-wrap items-center gap-2 mb-3">
         <h2 class="text-xl font-bold text-green-700">📅 Programación de hoy${kiosko ? ' · ' + esc(T) : ''}</h2>
         <span class="text-sm text-gray-600 capitalize">${DIAS[hoy.getDay()]} ${hoy.getDate()} de ${MESES[hoy.getMonth()]}</span>
-        <span class="text-sm text-gray-500">· ${L.length} partido(s) · ${jug} con resultado · ${L.length - jug} por jugar</span>
+        <span class="text-sm font-bold text-gray-700">· 🕘 ${hh} h</span>
+        <span class="text-sm text-gray-500">· ${todos.length} partido(s) · ${jug} con resultado · ${todos.length - jug} por jugar</span>
+        ${kiosko ? '' : interruptor}
         ${kiosko ? '<span class="ml-auto text-xs text-gray-500">se actualiza solo</span>' : '<span class="ml-auto"></span>' + htmlBotonVista('hoy')}</div>`;
-    if (!L.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">No hay partidos programados para hoy.</p></div>`;
+    if (!todos.length) return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<p class="text-gray-500 text-center py-8">No hay partidos programados para hoy.</p></div>`;
     let filas = L.map(m => {
-        let [c1, c2] = colorCat(m.cat), w = 0;
+        let [c1] = colorCat(m.cat), w = 0;
         if (m.score) { try { let info = computeCat(m.cat), f = faseDeKey(m.key); w = parseModo(info.fmt[f], m.score, tbDe(info.fmt, f)).w; } catch (e) {} }
         const nom = (n, i) => `<span class="${m.score ? (w === i ? 'font-bold' : 'text-gray-500') : 'font-bold'}" style="${m.score && w === i ? 'color:' + c1 : ''}">${esc(n)}</span>`;
-        return `<tr class="border-b ${m.score ? 'bg-gray-50' : ''}">
+        let e = ETQ_HORA[m.est], etq = m.score ? `<b class="font-mono">${esc(m.score)}</b>` : `<span class="text-xs rounded px-2 py-0.5 font-bold whitespace-nowrap" style="color:${e[1]};background:${e[2]}">${porHora ? e[0] : 'por jugar'}</span>`;
+        let fondo = m.score ? 'background:#f9fafb' : (porHora && m.est === 'enjuego' ? 'background:#fef2f2' : '');
+        return `<tr class="border-b" style="${fondo}">
             <td class="p-1 font-bold whitespace-nowrap">${esc(m.hr.h || '—')}</td>
             <td class="p-1 whitespace-nowrap text-gray-600">${m.hr.c ? esc(/^\d+$/.test(m.hr.c) ? 'Cancha ' + m.hr.c : m.hr.c) : '<span class="text-gray-400">por asignar</span>'}</td>
             <td class="p-1 whitespace-nowrap"><span class="text-xs font-bold px-1.5 py-0.5 rounded text-white" style="background:${c1}">${esc(catTitulo(m.cat).replace(/^Cat\.? /, ''))}</span><span class="block text-[10px] text-gray-500 mt-0.5">${esc(m.fase)}</span></td>
             <td class="p-1">${nom(m.j1, 1)} <span class="text-gray-400">vs</span> ${nom(m.j2, 2)}</td>
-            <td class="p-1 whitespace-nowrap text-right">${m.score ? `<b class="font-mono">${esc(m.score)}</b>` : '<span class="text-xs rounded bg-amber-100 text-amber-800 px-2 py-0.5">por jugar</span>'}</td></tr>`;
+            <td class="p-1 whitespace-nowrap text-right">${etq}</td></tr>`;
     }).join('');
+    let pie = porHora && ocultos ? `<p class="text-xs text-gray-500 mt-2">${ocultos} partido(s) ya jugado(s) de horas anteriores no se muestran${kiosko ? '' : ' · <button class="underline" onclick="setHoyAhora(false)">ver todos</button>'}.</p>` : '';
     return `<div class="bg-white p-4 rounded-lg shadow-md">${cab}<div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr class="text-left text-gray-500 text-xs border-b">
-        <th class="p-1">Hora</th><th class="p-1">Cancha</th><th class="p-1">Categoría</th><th class="p-1">Partido</th><th class="p-1 text-right">Resultado</th></tr></thead><tbody>${filas}</tbody></table></div></div>`;
+        <th class="p-1">Hora</th><th class="p-1">Cancha</th><th class="p-1">Categoría</th><th class="p-1">Partido</th><th class="p-1 text-right">Estado / resultado</th></tr></thead><tbody>${filas}</tbody></table></div>${pie}</div>`;
 }
 /* ---------- Pantalla rotativa (?v=carrusel): posiciones → resultados → rol de juegos → video, en ciclo (cada una opcional) ----------
    Los videos se cargan desde la computadora que tiene la pantalla y se guardan en ESE navegador
@@ -6158,6 +6189,7 @@ function arrancarCarrusel() {
             <div class="flex flex-wrap items-center gap-2 mt-2">
                 <label class="rounded bg-green-700 hover:bg-green-800 text-white px-3 py-1 font-bold cursor-pointer">➕ Agregar videos<input id="car_file" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.ogv" multiple class="hidden"></label>
                 <span class="text-gray-500">videos <b id="car_nv">0/${CAR_MAXV}</b> · uno en cada vuelta</span>
+                <label class="flex items-center gap-1" title="En «Programación de hoy»: lo que se está jugando y lo que sigue arriba"><input id="car_ahora" type="checkbox" ${hoyAhoraOn() ? 'checked' : ''}> hoy por hora actual</label>
                 <label class="ml-auto flex items-center gap-1"><input id="car_son" type="checkbox" ${CAR.sonido ? 'checked' : ''}> con sonido</label>
             </div>
             <div id="car_lista" class="mt-2 text-xs max-h-32 overflow-y-auto"></div>
@@ -6175,6 +6207,7 @@ function arrancarCarrusel() {
         /* al soltar, si es la pantalla que se está viendo, vuelve a empezar con el nuevo tiempo */
         r.onchange = () => { let k = r.dataset.k, actual = $('car_vid').classList.contains('oculto') ? CAR.info : 'video'; if (k === actual && !CAR.pausa) { CAR.idx--; if (k === 'video') CAR.vid = Math.max(0, CAR.vid - 1); carSiguiente(); } };
     });
+    $('car_ahora').onchange = e => { try { localStorage.setItem('tm_hoy_ahora', e.target.checked ? '1' : '0'); } catch (x) {} if (CAR.info === 'hoy') carPintarInfo(true); };
     $('car_file').onchange = async e => { await carAgregar(e.target.files); e.target.value = ''; };
     $('car_son').onchange = e => { CAR.sonido = e.target.checked; carLSset('sonido', CAR.sonido ? '1' : '0'); let v = document.querySelector('#car_vid video'); if (v) { v.muted = !CAR.sonido; if (CAR.sonido) v.play().catch(() => {}); } };
     $('car_sig').onclick = () => { CAR.pausa = false; $('car_pau').textContent = '⏸ Pausa'; carSiguiente(); };
@@ -6370,7 +6403,7 @@ function renderInicio() {
     let cardHoy = hoyTodos.length ? `<div class="mb-3 rounded-2xl p-4 text-white shadow" style="background:linear-gradient(135deg,#15803d,#166534)">
         <div class="flex items-center justify-between gap-2"><div><div style="font-size:1.3rem;font-weight:800">🗓️ Programación de hoy</div>
         <div class="text-sm opacity-90">${hoyTodos.length} partido(s) · ${hoyJug} con resultado · ${hoyTodos.length - hoyJug} por jugar</div></div></div>
-        <div class="mt-2 bg-white text-gray-800 rounded-lg divide-y">${hoyTodos.filter(m => !m.jugado).slice(0, 6).map(m => `<div class="px-2 py-1.5 text-sm flex gap-2"><b class="w-12 flex-none text-green-800">${esc(m.h || '—')}</b><span class="min-w-0"><span class="font-semibold">${esc(m.j1)}</span> <span class="text-gray-400">vs</span> <span class="font-semibold">${esc(m.j2)}</span><span class="block text-[11px] text-gray-500">${esc(catTitulo(m.cat))} · ${esc(m.fase)}${m.c ? ' · ' + esc(m.c) : ''}</span></span></div>`).join('') || '<div class="px-2 py-2 text-sm text-gray-600">Ya se jugaron todos los partidos de hoy.</div>'}</div>
+        <div class="mt-2 bg-white text-gray-800 rounded-lg divide-y">${hoyTodos.filter(m => !m.jugado).map(m => (m.est = estadoHora({ score: '', h: m.h }, new Date().getHours() * 60 + new Date().getMinutes(), parseInt(db.prog.dur) || 60), m)).sort((a, b) => ({ enjuego: 0, atrasado: 1, proximo: 2, despues: 3 })[a.est] - ({ enjuego: 0, atrasado: 1, proximo: 2, despues: 3 })[b.est] || (a.h || '99').localeCompare(b.h || '99')).slice(0, 6).map(m => `<div class="px-2 py-1.5 text-sm flex gap-2"><b class="w-12 flex-none text-green-800">${esc(m.h || '—')}${m.est !== 'despues' ? `<span class="block text-[10px] font-bold" style="color:${ETQ_HORA[m.est][1]}">${ETQ_HORA[m.est][0]}</span>` : ''}</b><span class="min-w-0"><span class="font-semibold">${esc(m.j1)}</span> <span class="text-gray-400">vs</span> <span class="font-semibold">${esc(m.j2)}</span><span class="block text-[11px] text-gray-500">${esc(catTitulo(m.cat))} · ${esc(m.fase)}${m.c ? ' · ' + esc(m.c) : ''}</span></span></div>`).join('') || '<div class="px-2 py-2 text-sm text-gray-600">Ya se jugaron todos los partidos de hoy.</div>'}</div>
         <div class="mt-2 grid grid-cols-2 gap-2"><button class="rounded-lg bg-white text-green-800 font-bold py-2" onclick="openTab('Hoy')">Ver completa</button>
         <button class="rounded-lg bg-green-900/40 border border-white/50 font-bold py-2" onclick="abrirEnlace(location.pathname + '?v=carrusel', true, 'vista_carrusel')">📺 Pantalla del torneo</button></div></div>` : '';
     let html = `<div class="max-w-3xl mx-auto">${cardHoy}${cardIns}${window.pwaPuedeInstalar && pwaPuedeInstalar() ? '<button class="w-full mb-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg py-3 shadow-sm" onclick="pwaInstalar()">📲 Instalar la app en este dispositivo</button>' : ''}<div class="bg-white rounded-lg shadow-sm p-3 mb-3"><label class="text-xs font-semibold text-gray-600">Soy (para ver solo mis partidos)</label>
@@ -6396,6 +6429,7 @@ document.addEventListener('pwa-estado', () => { if (tabActiva() === 'Inicio') re
     setVista(v);
     setInterval(pintarCabecera, 60000);
     setInterval(() => { if (!document.hidden && tabActiva() === 'Inicio' && !(document.activeElement && document.activeElement.id === 'sel_yo')) renderInicio(); }, 30000);
+    setInterval(() => { if (!document.hidden && tabActiva() === 'Hoy') renderHoy(); }, 60000);
 })();
 </script>
 <div id="barra_offline" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;background:#92400e;color:#fff;font-size:13px;font-weight:bold;text-align:center;padding:6px 10px">
