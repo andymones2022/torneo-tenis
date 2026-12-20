@@ -175,6 +175,7 @@
         <button id="btn_Hoy" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Hoy')" title="Los partidos de hoy con hora, cancha y resultado">🗓️ Hoy</button>
         <button id="btn_Resultados" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Resultados')" title="Los marcadores de todas las categorías conforme se capturan">📣 Resultados</button>
         <button id="btn_Posiciones" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Posiciones')" title="Las tablas de todas las categorías en una sola pantalla">🏅 Posiciones</button>
+        <button id="btn_Marcadores" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Marcadores')" title="Los marcadores de cada cancha en vivo, como se ven en el display, con sus botones virtuales">📺 Marcadores</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
         <button id="btn_Capturistas" class="solo-admin solo-nube tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Capturistas')">🔐 Capturistas <span id="badge_pend" class="bg-red-600 text-white text-xs font-bold rounded-full px-2" style="display:none"></span></button>
 <span id="tabs-cats" style="display:contents"></span>
@@ -246,6 +247,8 @@
     <div id="tab_Posiciones" class="tab-content"></div>
     <div id="tab_Simulador" class="tab-content"></div>
     <div id="tab_Inicio" class="tab-content"></div>
+    <!-- Pestaña Control de marcadores (módulo al final del archivo) -->
+    <div id="tab_Marcadores" class="tab-content"></div>
 
     <!-- Pestaña Capturistas (solo administradores, modo nube) -->
     <div id="tab_Capturistas" class="tab-content"></div>
@@ -1616,6 +1619,7 @@ function openTab(tabName) {
     if (tabName === 'Posiciones') renderPosiciones();
     if (tabName === 'Simulador') renderSimulador();
     if (tabName === 'Inicio') renderInicio();
+    if (tabName === 'Marcadores' && window.renderMarcadores) renderMarcadores();
     marcarNavApp();
 }
 
@@ -6345,6 +6349,7 @@ function menuApp(k) {
             it.push(['<b>🔑 Entrar como administrador o capturista</b><br><span class="text-xs text-gray-500">Para autorizar inscripciones, emparejar y capturar</span>', 'cerrarSheet();abrirLogin()']);
         }
         it.push(['🗓️ Programación de hoy', "irTab('Hoy')"], ['📺 Pantalla del torneo<br><span class="text-xs text-gray-500">Posiciones, resultados y programación rotando</span>', "cerrarSheet();abrirEnlace(location.pathname + '?v=carrusel', true, 'vista_carrusel')"],
+            ['📺 Marcadores en vivo<br><span class="text-xs text-gray-500">Cada cancha como se ve en su display</span>', "irTab('Marcadores')"],
             ['📣 Resultados', "irTab('Resultados')"], ['🏅 Tablas de posiciones', "irTab('Posiciones')"],
             ['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
         if (window.pwaPuedeInstalar && pwaPuedeInstalar()) it.unshift(['📲 Instalar la app en este dispositivo', 'cerrarSheet();pwaInstalar()']);
@@ -6472,5 +6477,318 @@ document.addEventListener('pwa-estado', () => { if (tabActiva() === 'Inicio') re
 })();
 </script>
 <div id="recibo_print"></div>
+<!-- ======================================================================
+     PESTAÑA «Control de marcadores»
+     Cada cancha con su display simulado LED por LED (misma lógica que el
+     firmware Marcador_8x32_Red / 16x16 v1.4) y los botones virtuales.
+     Lee del Worker configurado en Programación → Marcadores de las canchas
+     (marcCfg().url) y manda comandos con esa misma llave de administrador.
+     ====================================================================== -->
+<style>
+#tab_Marcadores .mc{--bg:#0d1014;--pn:#161b22;--ln:#262d36;--ink:#e8edf2;--mut:#8b96a3;--acc:#ffb020;--ok:#2fd16b;--bad:#ff4d4d;background:var(--bg);color:var(--ink);border-radius:14px;padding:14px;font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+#tab_Marcadores .mc *{box-sizing:border-box;min-width:0}
+#tab_Marcadores .mc button,#tab_Marcadores .mc select,#tab_Marcadores .mc input{font:inherit;color:inherit}
+#tab_Marcadores .mc button{background:#222a34;border:1px solid #33404d;border-radius:10px;min-height:44px;padding:6px 10px;cursor:pointer}
+#tab_Marcadores .mc button:hover{background:#2b3542}
+#tab_Marcadores .mc button:focus-visible,#tab_Marcadores .mc select:focus-visible,#tab_Marcadores .mc input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#tab_Marcadores .mc button:disabled{opacity:.35;cursor:not-allowed}
+#tab_Marcadores .mc select,#tab_Marcadores .mc input{background:#0f1318;border:1px solid #33404d;border-radius:8px;padding:9px 10px;font-size:16px;min-height:44px}
+#tab_Marcadores .mc-cab{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+#tab_Marcadores .mc-cab h2{font-size:22px;margin:0;line-height:1.1;font-weight:700}
+#tab_Marcadores .mc-vivo{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-size:13px}
+#tab_Marcadores .mc-vivo i{width:9px;height:9px;border-radius:50%;background:var(--bad)}
+#tab_Marcadores .mc-vivo.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+#tab_Marcadores .mc-der{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#tab_Marcadores .mc-ayuda{color:var(--mut);font-size:13px;margin:0 0 10px}
+#tab_Marcadores .mc-llave{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#1b2128;border:1px solid var(--ln);border-radius:10px;padding:10px;margin-bottom:10px;font-size:14px}
+#tab_Marcadores .mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:14px}
+#tab_Marcadores .mc-card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+#tab_Marcadores .mc-card.off{opacity:.78}
+#tab_Marcadores .mc-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#tab_Marcadores .mc-top b{font-size:18px}
+#tab_Marcadores .mc-chip{font-size:12px;border-radius:99px;padding:2px 8px;background:#26303b;color:var(--mut)}
+#tab_Marcadores .mc-chip.ok{background:rgba(47,209,107,.15);color:var(--ok)}
+#tab_Marcadores .mc-chip.bad{background:rgba(255,77,77,.14);color:#ff8080}
+#tab_Marcadores .mc-chip.tb{background:rgba(255,0,200,.15);color:#ff7ae6}
+#tab_Marcadores .mc-meta{margin-left:auto;color:var(--mut);font-size:12px}
+#tab_Marcadores .mc-pant{background:#050607;border-radius:10px;padding:10px;display:flex;justify-content:center;border:1px solid #1d232b}
+#tab_Marcadores .mc-pant canvas{width:100%;height:auto;display:block}
+#tab_Marcadores .mc-pant.q canvas{max-width:240px}
+#tab_Marcadores .mc-nom{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;font-size:13px;color:var(--mut)}
+#tab_Marcadores .mc-nom span:last-child{text-align:right}
+#tab_Marcadores .mc-info{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut)}
+#tab_Marcadores .mc-btns{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#tab_Marcadores .mc.admin .mc-btns{display:grid}
+#tab_Marcadores .mc-btns .ab{font-size:18px;font-weight:700}
+#tab_Marcadores .mc-btns .a{background:#3a1c1c;border-color:#6b2c2c}
+#tab_Marcadores .mc-btns .b{background:#1c2a3a;border-color:#2c4a6b}
+#tab_Marcadores .mc-btns .peligro{color:#ff9b9b}
+#tab_Marcadores .mc-nota{font-size:12px;color:var(--acc)}
+#tab_Marcadores .mc-cola{font-size:12px;color:var(--acc);min-height:1em}
+#tab_Marcadores .mc-texto{font:700 34px/1 ui-monospace,Consolas,monospace;text-align:center;color:#ffcf5a;padding:8px 0;letter-spacing:2px}
+#tab_Marcadores .mc-texto small{font-size:20px;color:var(--mut)}
+#mc_conf{background:#161b22;color:#e8edf2;border:1px solid #262d36;border-radius:14px;padding:18px;width:min(92vw,420px)}
+#mc_conf::backdrop{background:rgba(0,0,0,.6)}
+#mc_conf h3{margin:0 0 8px;font-size:19px;font-weight:700}
+#mc_conf p{color:#8b96a3;font-size:14px;margin:0}
+#mc_conf .f{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+#mc_conf button{background:#222a34;border:1px solid #33404d;border-radius:10px;min-height:44px;padding:6px 14px;color:#e8edf2}
+#mc_conf button.p{background:#3a2c0c;border-color:#7a5a12}
+#mc_toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#222a34;color:#e8edf2;border:1px solid #3a4655;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:90}
+#mc_toast.v{opacity:1}
+@media (prefers-reduced-motion:reduce){#mc_toast{transition:none}}
+</style>
+<dialog id="mc_conf"><form method="dialog"><h3 id="mc_confT"></h3><p id="mc_confP"></p>
+  <div class="f"><button value="no">Cancelar</button><button value="ok" class="p" id="mc_confOk">Sí</button></div></form></dialog>
+<div id="mc_toast"></div>
+<script>
+(function(){
+// ----------------------------------------------------------------------
+// SIMULADOR: copia exacta de dibujar() del firmware v1.4 (verificado LED por LED)
+// ----------------------------------------------------------------------
+const D8=[[14,17,17,17,17,17,17,14],[4,12,4,4,4,4,4,14],[14,17,1,2,4,8,16,31],[14,17,1,6,1,1,17,14],[2,6,10,18,31,2,2,2],[31,16,16,30,1,1,17,14],[14,16,16,30,17,17,17,14],[31,1,2,2,4,4,8,8],[14,17,17,14,17,17,17,14],[14,17,17,17,15,1,1,14],[0,0,0,31,31,0,0,0]];
+const D7=[[14,17,17,17,17,17,14],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[14,17,1,6,1,17,14],[2,6,10,18,31,2,2],[31,16,30,1,1,17,14],[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14],[0,0,0,31,0,0,0]];
+const GUION=10;
+const PAL=[ // juegos, sets, set en juego, tie-break, final
+ [[255,0,0],[0,255,0],[0,140,255],[255,0,200],[255,200,0]],
+ [[255,120,0],[200,200,200],[0,200,255],[255,0,0],[0,255,0]],
+ [[0,255,0],[255,200,0],[255,0,0],[0,200,255],[200,200,200]],
+ [[0,80,255],[255,0,0],[0,255,0],[255,200,0],[255,0,200]],
+ [[200,200,200],[0,200,255],[255,120,0],[255,0,200],[0,255,0]],
+ [[255,110,0],[255,110,0],[255,50,0],[255,0,0],[200,200,200]]];
+const INFO=[180,180,180];
+const GEOM={
+  "ws2812b-8x32":{W:32,H:8,X:[0,7,13,20,27],Y:[0,0,0,0,0],XC:[7,13],YC:0,XE:12,YE:7,AD:8,F:D8},
+  "ws2812b-16x16":{W:16,H:16,X:[0,6,11,6,0],Y:[0,0,4,9,9],XC:[2,9],YC:4,XE:15,YE:15,AD:7,F:D7}};
+const MS_IP=5000;
+
+function pintar(st,hw,o){ // o: {red:'ok'|'wifi', msg:[d0,d1]|null, ipMs:null|ms, ota:null|0..100}
+  const g=GEOM[hw]; const L=new Uint8Array(g.W*g.H*3);
+  const px=(x,y,c)=>{ if(x<0||y<0||x>=g.W||y>=g.H) return; const i=(y*g.W+x)*3; L[i]=c[0];L[i+1]=c[1];L[i+2]=c[2]; };
+  const dig=(x,y,d,c)=>{ if(d>GUION) d=9; const f=g.F[d]; for(let r=0;r<f.length;r++) for(let k=0;k<5;k++) if(f[r]&(16>>k)) px(x+k,y+r,c); };
+  const digito=(p,d,c)=>dig(g.X[p],g.Y[p],d,c);
+  if(o.ota!=null){ const az=[0,140,255], p=o.ota;
+    dig(g.XC[0],g.YC,p>=100?GUION:Math.floor(p/10),az); dig(g.XC[1],g.YC,p>=100?GUION:p%10,az); px(g.XE,g.YE,az); return L; }
+  if(o.ipMs!=null && o.ipMs<MS_IP){
+    const t=String(st.ip||"0.0.0.0"), YT=(g.H-8)>>1; let w=0; for(const ch of t) w+= ch==="."?3:6;
+    let x=g.W-Math.floor(o.ipMs*(w+g.W)/MS_IP);
+    for(const ch of t){
+      if(ch==="."){ for(let dx=0;dx<2;dx++) for(let y=6;y<8;y++) px(x+dx,YT+y,INFO); }
+      else if(ch>="0"&&ch<="9"){ const f=D8[+ch]; for(let r=0;r<8;r++) for(let k=0;k<5;k++) if(f[r]&(16>>k)) px(x+k,YT+r,INFO); }
+      x+= ch==="."?3:6;
+    }
+    return L;
+  }
+  if(o.msg){ dig(g.XC[0],g.YC,o.msg[0],INFO); dig(g.XC[1],g.YC,o.msg[1],INFO); }
+  else{
+    const C=PAL[Math.min(5,Math.max(0,(st.pal||1)-1))];
+    const k=st.cur||0, gm=(st.games&&st.games[k])||[0,0], sets=st.sets||[0,0];
+    const fin=!!st.fin, tb=!!st.tb&&!fin;
+    for(let j=0;j<2;j++){
+      const p=j?4:0;
+      if(tb){
+        const pts=parseInt(st.pts&&st.pts[j])||0;
+        digito(p,pts%10,C[3]);
+        const xp=g.X[p]+5<g.W?g.X[p]+5:g.X[p]-1, yb=g.Y[p]+g.AD-1;
+        if(pts>=10) px(xp,yb,C[3]); if(pts>=20) px(xp,yb-2,C[3]);
+      } else digito(p,Math.min(gm[j]|0,9),C[0]);
+    }
+    digito(1,sets[0]|0, fin&&st.win===0?C[4]:C[1]);
+    digito(2,k+1, fin?C[4]:C[2]);
+    digito(3,sets[1]|0, fin&&st.win===1?C[4]:C[1]);
+  }
+  px(g.XE,g.YE, o.red==="ok"?[0,255,0]:[255,0,0]);
+  return L;
+}
+window.mcPintarMarcador=pintar;   // para pruebas
+
+function dibujarCanvas(cv,L,g,brPct,apagado){
+  const S=Math.max(10,Math.floor(Math.min(560/g.W, 300/g.H)));
+  if(cv.width!==g.W*S){ cv.width=g.W*S; cv.height=g.H*S; }
+  const c=cv.getContext("2d"); c.fillStyle="#050607"; c.fillRect(0,0,cv.width,cv.height);
+  const f= apagado?0.25 : 0.45+0.55*Math.min(1,Math.max(0,((brPct||30)-10)/50));
+  const r=S*0.36;
+  for(let y=0;y<g.H;y++) for(let x=0;x<g.W;x++){
+    const i=(y*g.W+x)*3, R=L[i],G=L[i+1],B=L[i+2];
+    if(R|G|B){ const col=`rgb(${R*f|0},${G*f|0},${B*f|0})`; c.shadowColor=col; c.shadowBlur=S*0.7*f; c.fillStyle=col; }
+    else { c.shadowBlur=0; c.fillStyle="#16191d"; }
+    c.beginPath(); c.arc(x*S+S/2,y*S+S/2,r,0,6.2832); c.fill();
+  }
+  c.shadowBlur=0;
+}
+
+// ----------------------------------------------------------------------
+// CONEXIÓN (usa la configuración de Programación → Marcadores de las canchas)
+// ----------------------------------------------------------------------
+const MODOS={1:"1 set a 6",2:"1 set a 8",3:"2 de 3",4:"2 de 3, 3.º muerte súbita a 7",5:"2 de 3, 3.º muerte súbita a 10"};
+const OFFLINE_MS=75000;
+const $m=s=>document.getElementById(s);
+const cfg=()=> (typeof marcCfg==="function"? marcCfg() : {url:"https://marcadores-club.andymexico58.workers.dev",key:""});
+const base=()=> { let u=String(cfg().url||"").trim().replace(/\/+$/,""); if(u && !/^https?:\/\//.test(u)) u="https://"+u; return u; };
+const llave=()=> String(cfg().key||"").trim();
+let courts={}, skew=0, es=null, iniciado=false, bucles=false, filtro="led";
+try{ filtro=localStorage.getItem("mc_filtro")||"led"; }catch(e){}
+const disponible={}, vista={};
+
+function aviso(t){ const e=$m("mc_toast"); e.textContent=t; e.classList.add("v"); clearTimeout(aviso.h); aviso.h=setTimeout(()=>e.classList.remove("v"),2600); }
+function escM(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function ver(st){ const m=/(\d+)\.(\d+)\s*$/.exec(st?.ver||""); return m? +m[1]+ +m[2]/100 : 0; }
+function esLED(k){ return !!GEOM[k?.state?.hw]; }
+function enLinea(k){ return k && k.ts && (Date.now()+skew-k.ts) < OFFLINE_MS; }
+function activa(){ const t=$m("tab_Marcadores"); return t && t.classList.contains("active"); }
+
+async function revisarDisponibles(){
+  for(const hw of Object.keys(GEOM)){
+    try{ const r=await fetch(base()+"/firmware/"+hw+".json",{cache:"no-store"}); if(r.ok){ const j=await r.json(); disponible[hw]=j.ver; } else delete disponible[hw]; }
+    catch(e){ /* el servidor no permite leerlo desde este sitio: no se muestra el aviso de versión */ }
+  }
+}
+async function cargar(){
+  const r=await fetch(base()+"/api/marcadores",{cache:"no-store"}); const d=await r.json();
+  skew=(d.now||Date.now())-Date.now(); for(const c in d.courts) recibir(d.courts[c],true); pintarTodo();
+}
+function conectar(){
+  try{ es&&es.close(); }catch(e){}
+  es=new EventSource(base()+"/api/stream");
+  es.addEventListener("snap",e=>{ const d=JSON.parse(e.data); skew=d.now-Date.now(); for(const c in d.courts) recibir(d.courts[c],true); pintarTodo(); vivo(true); });
+  es.addEventListener("upd",e=>{ const v=JSON.parse(e.data); recibir(v,false); tarjeta(v.c); });
+  es.addEventListener("seen",e=>{ const d=JSON.parse(e.data); if(courts[d.c]){ Object.assign(courts[d.c],d); tarjeta(d.c); } });
+  es.onopen=()=>vivo(true); es.onerror=()=>vivo(false);
+}
+function vivo(on){ const v=$m("mc_vivo"); if(!v) return; v.classList.toggle("on",on); $m("mc_vivoTxt").textContent=on?"en vivo":"reconectando…"; }
+
+function recibir(k,inicial){
+  const v=vista[k.c]||(vista[k.c]={cola:[]}); const st=k.state, p=v.prev;
+  if(st && p && !inicial){
+    const ahora=performance.now();
+    if(st.boot===p.boot){
+      if(st.modo && p.modo && st.modo!==p.modo){ v.msg=[GUION,st.modo]; v.msgHasta=ahora+1500; }
+      else if(st.br && p.br && st.br!==p.br){ v.msg=[Math.floor(st.br/10),st.br%10]; v.msgHasta=ahora+1500; }
+    }
+    if(v.ipPend && st.ack>=v.ipPend){ v.ipDesde=ahora; v.ipPend=0; }
+  }
+  if(st) v.cola=v.cola.filter(cid=>cid>(st.ack|0));
+  v.prev=st; courts[k.c]=k;
+}
+
+async function api(ruta,cuerpo){
+  if(!llave()){ aviso("Falta la llave de administrador"); throw 0; }
+  const r=await fetch(base()+ruta,{method:"POST",headers:{"x-admin-key":llave(),"content-type":"application/json"},body:JSON.stringify(cuerpo||{})});
+  if(r.status===401){ aviso("Llave de administrador incorrecta"); throw 0; }
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){ aviso("El servidor rechazó el comando ("+(j.error||r.status)+")"); throw 0; }
+  return j;
+}
+function confirmar(t,p,ok){ return new Promise(res=>{ $m("mc_confT").textContent=t; $m("mc_confP").textContent=p; $m("mc_confOk").textContent=ok; const d=$m("mc_conf"); d.returnValue=""; d.onclose=()=>res(d.returnValue==="ok"); d.showModal(); }); }
+
+// Botones virtuales (el servidor solo deja pasar estos nombres de comando)
+const BOT=[
+  {id:"p0",t:"+A",cls:"ab a",ayuda:"Juego para A (punto en tie-break) · GPIO18"},
+  {id:"p1",t:"+B",cls:"ab b",ayuda:"Juego para B (punto en tie-break) · GPIO23"},
+  {id:"undo",t:"Deshacer",ayuda:"Como la pulsación larga de A o B"},
+  {id:"reset",t:"Reiniciar",cls:"peligro",ayuda:"GPIO34",conf:["¿Reiniciar el partido?","El marcador vuelve a 0-0. Se puede deshacer.","Reiniciar"]},
+  {id:"crono_reset",t:"Modo",nuevo:1,ayuda:"GPIO39: siguiente modo, reinicia",conf:["¿Cambiar de modo?","Pasa al siguiente modo y reinicia el marcador. Se puede deshacer.","Cambiar modo"]},
+  {id:"crono_start",t:"Colores",nuevo:1,ayuda:"GPIO14"},
+  {id:"crono_pause",t:"Intensidad",nuevo:1,ayuda:"GPIO19: +5 %, de 60 % regresa a 10 %"},
+  {id:"srv0",t:"Ver IP",nuevo:1,ayuda:"Pasa la IP por el display 5 s"},
+  {id:"srv1",t:"Actualizar",nuevo:2,ayuda:"Busca firmware nuevo en el servidor y lo instala",
+   conf:["¿Actualizar el firmware?","El marcador descarga la versión publicada en el servidor, la comprueba y se reinicia (unos 30 a 60 s sin marcador). Si la nueva no conecta, regresa sola a la anterior.","Actualizar"]}];
+
+async function boton(c,id){
+  const b=BOT.find(x=>x.id===id); if(!b) return;
+  if(b.conf && !(await confirmar(...b.conf))) return;
+  try{
+    const r=await api("/api/cmd/"+c,{cmd:id});
+    const v=vista[c]; if(r && r.cid){ v.cola.push(r.cid); if(id==="srv0") v.ipPend=r.cid; }
+    aviso(b.t+" enviado a "+c.replace("C","cancha ")); tarjeta(c);
+  }catch(e){}
+}
+
+// ----------------------------------------------------------------------
+// PANTALLA
+// ----------------------------------------------------------------------
+function esqueleto(){
+  $m("tab_Marcadores").innerHTML=`<div class="mc" id="mc_raiz">
+    <div class="mc-cab"><h2>Control de marcadores</h2>
+      <span class="mc-vivo" id="mc_vivo"><i></i><span id="mc_vivoTxt">conectando…</span></span>
+      <div class="mc-der"><select id="mc_filtro" aria-label="Qué canchas mostrar">
+        <option value="led">Solo marcadores LED (8x32 / 16x16)</option><option value="todas">Todas las canchas</option><option value="vivo">Solo las que transmiten</option></select></div></div>
+    <p class="mc-ayuda">Cada pantalla se dibuja LED por LED con la misma lógica del firmware: lo que ves aquí es lo que muestra el marcador en la cancha. Los comandos llegan en 5 s o menos con partido en curso, y hasta 20 s sin partido.</p>
+    <div id="mc_llave"></div>
+    <div class="mc-grid" id="mc_grid"></div></div>`;
+  $m("mc_filtro").value=filtro;
+  $m("mc_filtro").onchange=e=>{ filtro=e.target.value; try{localStorage.setItem("mc_filtro",filtro);}catch(x){} pintarTodo(); };
+  $m("mc_grid").addEventListener("click",e=>{ const b=e.target.closest("button[data-id]"); if(b) boton(b.dataset.c,b.dataset.id); });
+}
+function pintarLlave(){
+  const raiz=$m("mc_raiz"), box=$m("mc_llave"); if(!raiz||!box) return;
+  const hay=!!llave(); raiz.classList.toggle("admin",hay);
+  if(hay){ box.innerHTML=""; return; }
+  const puede= typeof puedeEditar!=="function" || puedeEditar();
+  if(!puede){ box.innerHTML=""; return; }   // público: solo ve los marcadores
+  box.innerHTML=`<div class="mc-llave"><span>Para usar los botones virtuales, escribe la llave de administrador del tablero (la misma de Programación → Marcadores de las canchas). Se guarda solo en este navegador.</span>
+    <input id="mc_k" type="password" autocomplete="off" aria-label="Llave de administrador" placeholder="Llave de administrador"><button id="mc_kok">Guardar llave</button></div>`;
+  $m("mc_kok").onclick=()=>{ const v=$m("mc_k").value.trim(); if(!v) return; if(typeof marcSet==="function") marcSet({key:v}); $m("mc_k").value=""; pintarLlave(); pintarTodo(); };
+}
+function pintarTodo(){
+  const g=$m("mc_grid"); if(!g) return; pintarLlave();
+  const lista=Object.keys(courts).sort().filter(c=>{ const k=courts[c]; return filtro==="todas"||(filtro==="led"&&esLED(k))||(filtro==="vivo"&&enLinea(k)); });
+  g.innerHTML=lista.length? lista.map(c=>`<section class="mc-card" id="mc_t_${c}"></section>`).join("") : `<p class="mc-ayuda">No hay canchas que mostrar con este filtro.</p>`;
+  for(const c of lista){ vista[c].cv=null; tarjeta(c); }
+}
+function tarjeta(c){
+  const el=$m("mc_t_"+c); if(!el) return;
+  const k=courts[c], st=k.state||{}, v=vista[c], on=enLinea(k), led=esLED(k), g=GEOM[st.hw];
+  const fin=st.fin, tb=st.tb&&!fin, nuevo=ver(st)>=1.03, conOta=ver(st)>=1.04;
+  const disp=disponible[st.hw], otaTxt=st.ota||"", actualizando=on&&/^(buscando|descargando|instalada|subiendo)/.test(otaTxt);
+  const estado= !k.ts?["sin conexión todavía","bad"] : !on?["sin señal","bad"] : fin?["terminado",""] : st.run?["en juego","ok"] : ["en línea","ok"];
+  const hace= k.ts? Math.round((Date.now()+skew-k.ts)/1000):null;
+  const html=`
+    <div class="mc-top"><b>${c.replace("C","Cancha ")}</b><span class="mc-chip ${estado[1]}">${estado[0]}</span>${tb?'<span class="mc-chip tb">tie-break</span>':""}${actualizando?'<span class="mc-chip tb">actualizando</span>':""}${led&&disp&&st.ver&&disp!==st.ver?`<span class="mc-chip">hay ${escM(disp.replace(/^.*-/,"v"))}</span>`:""}
+      <span class="mc-meta">${led?escM(st.hw.replace("ws2812b-","")):"HUB75"}${st.ver?" · v"+escM(st.ver.replace(/^.*-/,"")):""}</span></div>
+    ${led? `<div class="mc-pant${g.W===g.H?" q":""}"><canvas aria-label="Simulación del display de ${c}"></canvas></div>`
+         : `<div class="mc-pant"><div class="mc-texto">${st.games? escM((st.games[st.cur|0]||[0,0]).join(" - ")) : "– –"}${st.pts&&(st.pts[0]||st.pts[1])?`<small> · ${escM(st.pts.join("-"))}</small>`:""}</div></div>`}
+    <div class="mc-nom"><span>A: ${escM(st.a||k.assign?.a||"Jugador A")}</span><span>sets ${escM((st.sets||[0,0]).join("-"))}</span><span>B: ${escM(st.b||k.assign?.b||"Jugador B")}</span></div>
+    <div class="mc-info">
+      ${st.modo?`<span>Modo ${st.modo}: ${escM(MODOS[st.modo]||"")}</span>`:""}
+      ${st.pal?`<span>Colores ${st.pal}</span>`:""}${st.br?`<span>Intensidad ${st.br} %</span>`:""}
+      ${tb?`<span>Tie-break ${escM((st.pts||[]).join("-"))}</span>`:""}
+      ${st.ip?`<span>IP ${escM(st.ip)}</span>`:""}${st.rssi!=null&&on?`<span>wifi ${st.rssi} dBm</span>`:""}
+      ${otaTxt?`<span>Actualización: ${escM(otaTxt)}</span>`:""}
+      ${hace!=null?`<span>reporte hace ${hace<120?hace+" s":hace<7200?Math.round(hace/60)+" min":hace<172800?Math.round(hace/3600)+" h":Math.round(hace/86400)+" días"}</span>`:""}
+    </div>
+    <div class="mc-btns">${BOT.filter(b=>led||!b.nuevo).map(b=>`<button data-c="${c}" data-id="${b.id}" class="${b.cls||""}" title="${escM(b.ayuda)}" ${(b.nuevo==1&&!nuevo)||(b.nuevo==2&&!conOta)?"disabled":""}>${b.t}</button>`).join("")}</div>
+    ${llave()&&led&&!nuevo&&st.ver?`<div class="mc-nota">Modo, Colores, Intensidad y Ver IP necesitan el firmware 1.3 o más en este marcador.</div>`:""}
+    ${llave()&&led&&nuevo&&!conOta?`<div class="mc-nota">Para actualizarlo a distancia, carga una sola vez la 1.4 por cable USB.</div>`:""}
+    <div class="mc-cola">${v.cola.length?`${v.cola.length} comando(s) en camino al marcador…`:""}</div>`;
+  const cv=v.cv; el.innerHTML=html; el.classList.toggle("off",!on);
+  if(led){ const n=el.querySelector("canvas"); if(cv){ n.replaceWith(cv); v.cv=cv; } else v.cv=n; v.g=g; } else v.cv=null;
+}
+function animar(){
+  if(activa()){
+    const ahora=performance.now();
+    for(const c in vista){
+      const v=vista[c], k=courts[c]; if(!v.cv||!k||!k.state||!document.body.contains(v.cv)) continue;
+      const st=k.state, on=enLinea(k);
+      const msg= v.msgHasta>ahora ? v.msg : null;
+      const ipMs= v.ipDesde && ahora-v.ipDesde<MS_IP ? ahora-v.ipDesde : null;
+      const ota= on && /^(descargando|subiendo)/.test(st.ota||"") ? 100 : null;   // el % exacto solo se ve en el marcador
+      dibujarCanvas(v.cv,pintar(st,st.hw,{red:on?"ok":"wifi",msg,ipMs,ota}),v.g,st.br,!on);
+    }
+  }
+  requestAnimationFrame(animar);
+}
+async function arrancar(){
+  try{ await cargar(); conectar(); revisarDisponibles().then(()=>{ for(const c in courts) tarjeta(c); }); }
+  catch(e){ vivo(false); const t=$m("mc_vivoTxt"); if(t) t.textContent="sin conexión con el tablero"; setTimeout(()=>{ if(activa()) arrancar(); else iniciado=false; },5000); }
+}
+// Llamada desde openTab('Marcadores')
+window.renderMarcadores=function(){
+  if(!$m("mc_raiz")) esqueleto();
+  if(!bucles){ bucles=true; requestAnimationFrame(animar); setInterval(()=>{ if(activa()) for(const c in courts) tarjeta(c); },5000); setInterval(()=>{ if(activa()) revisarDisponibles(); },60000); }
+  if(!iniciado){ iniciado=true; arrancar(); } else pintarTodo();
+};
+})();
+</script>
 </body>
 </html>
