@@ -176,6 +176,7 @@
         <button id="btn_Resultados" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Resultados')" title="Los marcadores de todas las categorías conforme se capturan">📣 Resultados</button>
         <button id="btn_Posiciones" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Posiciones')" title="Las tablas de todas las categorías en una sola pantalla">🏅 Posiciones</button>
         <button id="btn_Marcadores" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Marcadores')" title="Los marcadores de cada cancha en vivo, como se ven en el display, con sus botones virtuales">📺 Marcadores</button>
+        <button id="btn_Paseo" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Paseo')" title="Recorrido virtual en 3D por las 14 canchas del Club Britania">🎾 Paseo virtual</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
         <button id="btn_Capturistas" class="solo-admin solo-nube tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Capturistas')">🔐 Capturistas <span id="badge_pend" class="bg-red-600 text-white text-xs font-bold rounded-full px-2" style="display:none"></span></button>
 <span id="tabs-cats" style="display:contents"></span>
@@ -249,6 +250,8 @@
     <div id="tab_Inicio" class="tab-content"></div>
     <!-- Pestaña Control de marcadores (módulo al final del archivo) -->
     <div id="tab_Marcadores" class="tab-content"></div>
+    <!-- Pestaña Paseo virtual: carga paseo-britania.html la primera vez que se abre -->
+    <div id="tab_Paseo" class="tab-content"></div>
 
     <!-- Pestaña Capturistas (solo administradores, modo nube) -->
     <div id="tab_Capturistas" class="tab-content"></div>
@@ -767,7 +770,7 @@ function aplicarModo() {
     document.body.classList.toggle('viewer', !puedeEditar());
     pintarBarra();
     let act = tabActiva();
-    if (!puedeEditar() && !categorias.includes(act) && act !== 'Programacion' && act !== 'Torneos' && act !== 'Inicio') openTab(catsActivas().find(c => getActivos(db, c).length) || 'Torneos');
+    if (!puedeEditar() && !categorias.includes(act) && act !== 'Programacion' && act !== 'Torneos' && act !== 'Inicio' && act !== 'Paseo') openTab(catsActivas().find(c => getActivos(db, c).length) || 'Torneos');
     else refrescarUI(true);
 }
 
@@ -1603,6 +1606,16 @@ document.addEventListener('change', ev => {
     renderSimulador();
 });
 
+/* ---------- Paseo virtual por las canchas del Club Britania (página aparte: paseo-britania.html) ---------- */
+function renderPaseo() {
+    const el = document.getElementById('tab_Paseo');
+    if (el.firstElementChild) return;   // ya cargado: conserva el punto del recorrido
+    el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 class="text-xl font-bold text-green-800">🎾 Paseo virtual · Club Britania</h2>
+            <a href="paseo-britania.html" target="_blank" rel="noopener" class="bg-green-700 hover:bg-green-800 text-white text-sm font-bold px-4 py-2 rounded">Abrir en página completa</a></div>
+        <iframe src="paseo-britania.html" title="Paseo virtual por las canchas del Club Britania" class="w-full rounded-lg border border-gray-300" style="display:block;width:100%;height:85vh;min-height:520px"></iframe>`;
+}
+
 function openTab(tabName) {
     document.querySelectorAll('.tab-content, .tab-btn').forEach(el => el.classList.remove('active'));
     document.getElementById('tab_' + tabName).classList.add('active');
@@ -1620,6 +1633,7 @@ function openTab(tabName) {
     if (tabName === 'Simulador') renderSimulador();
     if (tabName === 'Inicio') renderInicio();
     if (tabName === 'Marcadores' && window.renderMarcadores) renderMarcadores();
+    if (tabName === 'Paseo') renderPaseo();
     marcarNavApp();
 }
 
@@ -6350,6 +6364,7 @@ function menuApp(k) {
         }
         it.push(['🗓️ Programación de hoy', "irTab('Hoy')"], ['📺 Pantalla del torneo<br><span class="text-xs text-gray-500">Posiciones, resultados y programación rotando</span>', "cerrarSheet();abrirEnlace(location.pathname + '?v=carrusel', true, 'vista_carrusel')"],
             ['📺 Marcadores en vivo<br><span class="text-xs text-gray-500">Cada cancha como se ve en su display</span>', "irTab('Marcadores')"],
+            ['🎾 Paseo virtual<br><span class="text-xs text-gray-500">Recorre en 3D las canchas del Britania</span>', "irTab('Paseo')"],
             ['📣 Resultados', "irTab('Resultados')"], ['🏅 Tablas de posiciones', "irTab('Posiciones')"],
             ['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
         if (window.pwaPuedeInstalar && pwaPuedeInstalar()) it.unshift(['📲 Instalar la app en este dispositivo', 'cerrarSheet();pwaInstalar()']);

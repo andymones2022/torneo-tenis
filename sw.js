@@ -28,12 +28,13 @@ self.addEventListener('fetch', e => {
     if (req.mode === 'navigate') {                                       // la página: red primero, caché de respaldo
         e.respondWith((async () => {
             const c = await caches.open(CACHE);
+            const inicio = url.pathname === '/' || url.pathname === '/index.html';   // otras páginas (paseo) no reemplazan la portada guardada
             try {
                 const r = await conTiempo(fetch(req), 5000);
-                if (r && r.ok) c.put('/', r.clone());
+                if (r && r.ok) c.put(inicio ? '/' : url.pathname, r.clone());
                 return r;
             } catch (err) {
-                return (await c.match('/')) || (await c.match('/index.html')) || Response.error();
+                return (!inicio && await c.match(url.pathname)) || (await c.match('/')) || (await c.match('/index.html')) || Response.error();
             }
         })());
         return;
