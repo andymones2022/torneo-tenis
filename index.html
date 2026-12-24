@@ -176,7 +176,7 @@
         <button id="btn_Resultados" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Resultados')" title="Los marcadores de todas las categorías conforme se capturan">📣 Resultados</button>
         <button id="btn_Posiciones" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Posiciones')" title="Las tablas de todas las categorías en una sola pantalla">🏅 Posiciones</button>
         <button id="btn_Marcadores" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Marcadores')" title="Los marcadores de cada cancha en vivo, como se ven en el display, con sus botones virtuales">📺 Marcadores</button>
-        <button id="btn_Paseo" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Paseo')" title="Recorrido virtual en 3D por las canchas de los clubes de Morelia">🎾 Paseo virtual</button>
+        <button id="btn_Paseo" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Paseo')" title="Recorrido virtual en 3D por las canchas de Michoacán">🎾 Paseo virtual</button>
         <button id="btn_Directorio" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Directorio')" title="Clubes con canchas de tenis y pádel en todo Michoacán">📍 Canchas de Michoacán</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
         <button id="btn_Capturistas" class="solo-admin solo-nube tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Capturistas')">🔐 Capturistas <span id="badge_pend" class="bg-red-600 text-white text-xs font-bold rounded-full px-2" style="display:none"></span></button>
@@ -1618,7 +1618,21 @@ const PASEOS = [
     { id: 'campestre', n: 'Club Campestre de Morelia', t: 9, p: 3 },
     { id: 'erandeni', n: 'Club Campestre Erandeni', t: 9, p: 1 },
     { id: 'huertas', n: 'Country Club Las Huertas', t: 7, p: 0 },
-    { id: 'altozano', n: 'Club Altozano', t: 6, p: 2 }
+    { id: 'altozano', n: 'Club Altozano', t: 6, p: 2 },
+    { id: 'futurama', n: "Club Deportivo Futurama", c: "Morelia", t: 15, p: 0 },
+    { id: 'campestrezamora', n: "Club Campestre de Zamora", c: "Zamora", t: 8, p: 0 },
+    { id: 'ejercito', n: "Centro Deportivo Ejército de la Revolución", c: "Morelia", t: 6, p: 0 },
+    { id: 'raquetasol', n: "Club Raqueta Sol La Piedad", c: "La Piedad", t: 5, p: 0 },
+    { id: 'lopezrayon', n: "Unidad Deportiva Hermanos López Rayón", c: "Uruapan", t: 4, p: 0 },
+    { id: 'lasalle', n: "Universidad La Salle Morelia", c: "Tarímbaro", t: 3, p: 0 },
+    { id: 'casamata', n: "Canchas de tenis Chapultepec Sur", c: "Morelia", t: 3, p: 0 },
+    { id: 'felixireta', n: "Centro deportivo Félix Ireta", c: "Morelia", t: 2, p: 0 },
+    { id: 'ivalladolid', n: "Instituto Valladolid Preparatoria", c: "Morelia", t: 2, p: 0 },
+    { id: 'aguilas', n: "Canchas Paseo de las Águilas", c: "Morelia", t: 2, p: 0 },
+    { id: 'crunvaq', n: "Centro Recreativo Universitario Vasco de Quiroga (CRUNVAQ)", c: "Morelia", t: 2, p: 0 },
+    { id: 'lccfe', n: "Canchas de tenis C.F.E. Lázaro Cárdenas", c: "Lázaro Cárdenas", t: 2, p: 0 },
+    { id: 'lcfidelac', n: "Canchas de tenis Fidelac", c: "Lázaro Cárdenas", t: 2, p: 0 },
+    { id: 'apatzingan', n: "Unidad Deportiva Adolfo López Mateos", c: "Apatzingán", t: 2, p: 0 }
 ];
 let paseoSel = '';
 function renderPaseo() { if (!paseoSel) verPaseo('britania'); }   // ya cargado: conserva el punto del recorrido
@@ -1627,10 +1641,10 @@ function verPaseo(id) {
     if (!c || id === paseoSel) return;
     paseoSel = id;
     const suma = k => PASEOS.reduce((a, x) => a + x[k], 0), url = 'paseo-' + id + '.html';
-    el.innerHTML = `<h2 class="text-xl font-bold text-green-800">🎾 Paseo virtual · Clubes de Morelia</h2>
-        <p class="text-sm text-gray-600 mb-2">${PASEOS.length} clubes, ${suma('t')} canchas de tenis y ${suma('p')} de pádel. Elige uno para recorrerlo.</p>
+    el.innerHTML = `<h2 class="text-xl font-bold text-green-800">🎾 Paseo virtual · Clubes de Michoacán</h2>
+        <p class="text-sm text-gray-600 mb-2">${PASEOS.length} clubes y canchas de Michoacán, ${suma('t')} canchas de tenis y ${suma('p')} de pádel. Elige uno para recorrerlo.</p>
         <div id="paseo_clubes" class="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">` + PASEOS.map(x => `<button onclick="verPaseo('${x.id}')" aria-pressed="${x.id === id}" class="text-left rounded-lg border-2 px-3 py-2 ${x.id === id ? 'border-green-700 bg-green-50' : 'border-gray-300 bg-white hover:border-green-500'}">
-            <b class="block text-sm text-green-900">${x.n}</b><span class="block text-xs text-gray-600">${x.t} de tenis${x.p ? ' · ' + x.p + ' de pádel' : ''}</span>${x.vivo ? '<span class="block text-xs font-bold text-green-700">● Marcadores en vivo</span>' : ''}</button>`).join('') + `</div>
+            <b class="block text-sm text-green-900">${x.n}</b><span class="block text-xs text-gray-600">${x.c ? x.c + ' · ' : ''}${x.t} de tenis${x.p ? ' · ' + x.p + ' de pádel' : ''}</span>${x.vivo ? '<span class="block text-xs font-bold text-green-700">● Marcadores en vivo</span>' : ''}</button>`).join('') + `</div>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <span class="text-sm text-gray-600">${c.vivo ? 'Los marcadores muestran los datos reales de cada cancha.' : 'Marcadores de ejemplo: este club todavía no tiene marcadores físicos conectados.'}</span>
             <a href="${url}" target="_blank" rel="noopener" class="bg-green-700 hover:bg-green-800 text-white text-sm font-bold px-4 py-2 rounded">Abrir en página completa</a></div>
@@ -1649,6 +1663,20 @@ const DIRECTORIO = [
     { c: 'Morelia', n: 'Club Campestre Erandeni', t: 9, p: 1, dir: 'Carretera a Salamanca km 6.5, Tarímbaro', paseo: 'erandeni', priv: true },
     { c: 'Morelia', n: 'Country Club Las Huertas', t: 7, p: 0, dir: 'Morelia', paseo: 'huertas', priv: true },
     { c: 'Morelia', n: 'Club Altozano', t: 6, p: 2, dir: 'Bosque Monarca', paseo: 'altozano', priv: true },
+    // Canchas al descubierto detectadas en el mapa (OpenStreetMap), con paseo virtual
+    { c: "Morelia", n: "Club Deportivo Futurama", t: 15, p: 0, dir: "Morelia", paseo: 'futurama', priv: true },
+    { c: "Morelia", n: "Centro Deportivo Ejército de la Revolución", t: 6, p: 0, dir: "Morelia", paseo: 'ejercito', nota: "Centro deportivo público" },
+    { c: "Morelia", n: "Canchas de tenis Chapultepec Sur", t: 3, p: 0, dir: "Batalla de Casa Mata, Chapultepec Sur", paseo: 'casamata' },
+    { c: "Morelia", n: "Centro deportivo Félix Ireta", t: 2, p: 0, dir: "Rey Tanganxoán, Félix Ireta", paseo: 'felixireta' },
+    { c: "Morelia", n: "Instituto Valladolid Preparatoria", t: 2, p: 0, dir: "Morelia", paseo: 'ivalladolid', priv: true, nota: "Canchas escolares" },
+    { c: "Morelia", n: "Canchas Paseo de las Águilas", t: 2, p: 0, dir: "Paseo de las Águilas", paseo: 'aguilas', priv: true, nota: "Canchas universitarias" },
+    { c: "Morelia", n: "CRUNVAQ (Centro Recreativo Universitario Vasco de Quiroga)", t: 2, p: 0, dir: "Calle de las Cascadas, Ampl. Club Campestre La Huerta", paseo: 'crunvaq', priv: true },
+    { c: "Morelia", n: "Universidad La Salle Morelia", t: 3, p: 0, dir: "Tarímbaro", paseo: 'lasalle', priv: true, nota: "Canchas universitarias" },
+    { c: "Uruapan", n: "Unidad Deportiva Hermanos López Rayón", t: 4, p: 0, dir: "Uruapan", paseo: 'lopezrayon', nota: "Unidad deportiva pública" },
+    { c: "La Piedad", n: "Club Raqueta Sol La Piedad", t: 5, p: 0, dir: "La Piedad de Cabadas", paseo: 'raquetasol', priv: true },
+    { c: "Lázaro Cárdenas", n: "Canchas de tenis C.F.E.", t: 2, p: 0, dir: "Av. Francisco I. Madero, Col. C.F.E.", paseo: 'lccfe' },
+    { c: "Lázaro Cárdenas", n: "Canchas de tenis Fidelac", t: 2, p: 0, dir: "Malecón del Río Balsas, 1er Sector de Fidelac", paseo: 'lcfidelac' },
+    { c: "Apatzingán", n: "Unidad Deportiva Adolfo López Mateos", t: 2, p: 0, dir: "Apatzingán", paseo: 'apatzingan', nota: "Unidad deportiva pública" },
     // Morelia: clubes de pádel
     { c: 'Morelia', n: 'Pádel Bros Club', t: 0, p: 8, dir: 'Villas del Monte 511', pt: 'padel-bros-club' },
     { c: 'Morelia', n: 'Topsport Padel Club', t: 0, p: 7, dir: 'Av. Acueducto 758, Chapultepec Norte', pt: 'topsport-padel-club' },
@@ -1669,7 +1697,7 @@ const DIRECTORIO = [
     // Pátzcuaro
     { c: 'Pátzcuaro', n: 'Pure Padel Pátzcuaro', t: 0, p: 4, dir: 'Libramiento Ignacio Zaragoza 603', pt: 'pure-padel-patzcuaro', nota: 'Canchas techadas' },
     // Zamora y Jacona
-    { c: 'Zamora', n: 'Club Campestre de Zamora', t: null, p: 0, dir: 'Calzada Zamora-Jacona km 2.5', priv: true, nota: 'Sede de torneos estatales y nacionales de tenis' },
+    { c: 'Zamora', n: 'Club Campestre de Zamora', t: 8, p: 0, dir: 'Calzada Zamora-Jacona km 2.5', priv: true, paseo: 'campestrezamora', nota: 'Sede de torneos estatales y nacionales de tenis' },
     { c: 'Zamora', n: 'Club Deportivo La Hacienda', t: null, p: 0, dir: 'Carretera a Jacona 1900, La Nueva Luneta', tel: '351 515 5166', priv: true, nota: 'Subsede de torneos nacionales de tenis' },
     { c: 'Zamora', n: 'Green Padel Sports Zamora', t: 0, p: 3, dir: 'Zamora' },
     { c: 'Zamora', n: 'Padel Club Zamora', t: 0, p: 1, dir: 'Av. Manuel Gómez Morín 213, Bugambilias', tel: '33 1862 5821' },
@@ -6490,7 +6518,7 @@ function menuApp(k) {
         }
         it.push(['🗓️ Programación de hoy', "irTab('Hoy')"], ['📺 Pantalla del torneo<br><span class="text-xs text-gray-500">Posiciones, resultados y programación rotando</span>', "cerrarSheet();abrirEnlace(location.pathname + '?v=carrusel', true, 'vista_carrusel')"],
             ['📺 Marcadores en vivo<br><span class="text-xs text-gray-500">Cada cancha como se ve en su display</span>', "irTab('Marcadores')"],
-            ['🎾 Paseo virtual<br><span class="text-xs text-gray-500">Recorre en 3D los clubes de Morelia</span>', "irTab('Paseo')"],
+            ['🎾 Paseo virtual<br><span class="text-xs text-gray-500">Recorre en 3D clubes y canchas de Michoacán</span>', "irTab('Paseo')"],
             ['📍 Canchas de Michoacán<br><span class="text-xs text-gray-500">Clubes de tenis y pádel por ciudad</span>', "irTab('Directorio')"],
             ['📣 Resultados', "irTab('Resultados')"], ['🏅 Tablas de posiciones', "irTab('Posiciones')"],
             ['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
