@@ -57,12 +57,13 @@ tr.on td{background:var(--soft)}
 dl{margin:0 0 20px}dl div{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding:9px 0}
 dd{margin:0;font-weight:700;text-align:right}
 p{margin:0 0 10px;max-width:68ch}.note{font-size:14px}
+#live{font-size:13px;font-weight:700;color:#8a93a6;margin-right:auto;margin-left:12px;white-space:nowrap}#live.on{color:#1f9d55}#live.off{color:#c0392b}.lv{display:block;font-size:12px;color:#5a6275;font-weight:400;margin-top:2px}.lv.on{color:#1f9d55}
 @media(max-width:600px){#stats .in{grid-template-columns:repeat(2,minmax(0,1fr))}#stage{height:54vh}.tabs{width:100%}.tabs button{flex:1 1 auto;padding:8px 6px;font-size:15px}}
 </style>
 </head>
 <body>
 <header><div class="in"><h1>Paseo por las 14 canchas del Club Britania</h1>
-<div class="tabs"><button id="mIso" aria-pressed="true">Isométrica</button><button id="mTour" aria-pressed="false">Paseo guiado</button><button id="mFree" aria-pressed="false">Libre</button></div></div></header>
+<span id="live" title="Datos de los marcadores reales de cada cancha">● conectando…</span><div class="tabs"><button id="mIso" aria-pressed="true">Isométrica</button><button id="mTour" aria-pressed="false">Paseo guiado</button><button id="mFree" aria-pressed="false">Libre</button></div></div></header>
 <div id="stage"><div id="msg">Cargando el modelo 3D…</div><div id="here" aria-live="polite" hidden></div><svg id="mini" viewBox="-76 -60 152 92" aria-hidden="true" hidden></svg>
 <div id="pad" hidden><button data-k="l" aria-label="Girar a la izquierda">↺</button><button data-k="f" aria-label="Avanzar">▲</button><button data-k="r" aria-label="Girar a la derecha">↻</button><button data-k="a" aria-label="Paso a la izquierda">◀</button><button data-k="b" aria-label="Retroceder">▼</button><button data-k="d" aria-label="Paso a la derecha">▶</button></div></div>
 <section id="stats"><div class="in"><div><b id="vM">0 m</b><span id="lM">recorridos</span></div><div><b id="vL">0 m</b><span id="lL">al siguiente punto</span></div><div><b id="vP">0</b><span>pasos de 0.70 m</span></div><div><b id="vT">0:00</b><span>caminando a 1.4 m/s</span></div></div></section>
@@ -70,7 +71,7 @@ p{margin:0 0 10px;max-width:68ch}.note{font-size:14px}
 <div class="bar" id="bIso"><button id="rl">Girar ↺</button><button id="rr">Girar ↻</button><button id="zi" aria-label="Acercar">+</button><button id="zo" aria-label="Alejar">−</button><button id="go">Iniciar paseo</button><span id="tip">Arrastra para girar. Toca una cancha para elegirla.</span></div>
 <div class="bar" id="bTour" hidden><button id="play">Caminar</button><button id="prev">Anterior</button><button id="next">Siguiente</button><button id="spd" aria-label="Velocidad">3×</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Avance del recorrido"></div>
 <div class="bar" id="bFree" hidden><button id="zero">Contador a cero</button><span id="tip2" class="note">Usa las flechas o W A S D; arrastra para mirar. Las rejas, redes y edificios detienen el paso.</span></div>
-<div class="bar" id="mod"><label id="mq" for="sm"></label><select id="sm"></select><span id="mt" hidden><label>Lugar <select id="pl"><option value="fondo">Fondo</option><option value="lateral">Lateral</option></select></label><label>Montado en <select id="su"><option value="pared">Pared</option><option value="reja">Reja de acero</option><option value="malla">Malla</option></select></label></span><button id="see">Ver marcador</button><button id="all">Poner en todas</button></div>
+<div class="bar" id="mod"><label id="mq" for="sm"></label><select id="sm"></select><span id="mt" hidden><label>Lugar <select id="pl"><option value="fondo">Fondo</option><option value="lateral">Lateral</option></select></label><label>Montado en <select id="su"><option value="pared">Pared</option><option value="reja">Reja de acero</option><option value="malla">Malla</option></select></label></span><button id="see">Ver marcador</button><button id="all">Poner en todas</button><label>Datos <select id="src"><option value="vivo">En vivo</option><option value="ejemplo">Ejemplo</option></select></label></div>
 </div>
 <main class="in">
 <section><h2>Metros de marcador a marcador</h2><table><thead><tr><th>Punto</th><th>Tramo</th><th>Acumulado</th></tr></thead><tbody id="tb"></tbody></table></section>
@@ -86,7 +87,7 @@ p{margin:0 0 10px;max-width:68ch}.note{font-size:14px}
 <p><b>HUB75 6×4.</b> 24 módulos de 16 × 32 cm, en 6 filas y 4 columnas: 320 × 240 LED en P4, con dígitos de unos 29 cm de alto. No va en el poste: se monta en pared, reja de acero o malla, al fondo o al lateral, con el borde inferior a 2 m del piso.</p>
 <p>En los cuatro modelos nuevos, el rojo marca los puntos, el celeste los sets terminados y el amarillo los juegos del set actual.</p>
 <table><thead><tr><th>Modelo</th><th>Alto</th><th>Ancho</th><th>Fondo</th></tr></thead><tbody id="sz"></tbody></table>
-<p class="note" style="margin:12px 0 28px">Medidas en centímetros, con carcasa. Solo las del Básico son medidas reales; las demás se estimaron de las fotos o del tamaño de los paneles. Los nombres y resultados son de ejemplo.</p>
+<p class="note" style="margin:12px 0 28px">Medidas en centímetros, con carcasa. Solo las del Básico son medidas reales; las demás se estimaron de las fotos o del tamaño de los paneles. Con «Datos: En vivo», los nombres y el marcador vienen del marcador real de cada cancha y se ven igual con cualquiera de los siete modelos; una cancha sin marcador asignado dice «Sin partido».</p>
 <h2>Cómo se calculan los metros</h2>
 <p>Todas las canchas miden lo mismo, así que esa medida reglamentaria fija la escala de todo el modelo. El paseo sigue las rayas límite de dobles: media cancha por lado, medio segundo de pausa en la raya de saque y alto frente al marcador del poste. Luego pasa a la cancha vecina y la recorre al revés, en culebra.</p>
 <dl><div><dt>Largo de una cancha</dt><dd>23.77 m</dd></div><div><dt>Ancho para dobles</dt><dd>10.97 m</dd></div><div><dt>Vuelta a una cancha</dt><dd id="d1"></dd></div><div><dt>Superficie de juego, 14 canchas</dt><dd id="d2"></dd></div><div><dt>Recorrido completo</dt><dd id="d3"></dd></div></dl>
@@ -128,8 +129,29 @@ const ent={};R.forEach((r,i)=>{if(r[1]&&(r[1].t==='ini'||r[1].t==='ent')&&ent[r[
 const SC=[[5,1,1,4],[3,0,0,2],[2,1,0,5],[4,0,1,4],[1,0,0,0],[6,1,1,5],[3,0,1,1],[0,1,0,2],[4,1,1,3],[5,0,0,5],[2,0,0,4],[1,1,0,3],[6,0,1,6],[3,1,1,3]];
 // Puntos del juego actual y sets terminados, de ejemplo
 const PT=[['40','0'],['15','30'],['0','0'],['30','40'],['15','0'],['40','40'],['0','15'],['30','30'],['40','Ad'],['0','40'],['15','15'],['30','0'],['5','3'],['Ad','40']];
-const sets=n=>{const[,b,c]=SC[n-1],r=[];for(let i=0;i<b;i++)r.push([[6,2],[7,5],[6,4]][(n+i-1)%3]);for(let i=0;i<c;i++)r.push([[0,6],[3,6],[5,7]][(n+i-1)%3]);return r};
-const say=n=>{const[a,b,c,d]=SC[n-1];return`Cancha ${n}: juegos ${a}-${d}, sets ${b}-${c}, set ${b+c+1}`};
+const setsEj=n=>{const[,b,c]=SC[n-1],r=[];for(let i=0;i<b;i++)r.push([[6,2],[7,5],[6,4]][(n+i-1)%3]);for(let i=0;i<c;i++)r.push([[0,6],[3,6],[5,7]][(n+i-1)%3]);return r};
+/* Datos en vivo: los mismos que reportan los marcadores reales al tablero del club (cancha n = marcador C0n).
+   Cada modelo dibuja estos mismos datos, así que no importa qué marcador se elija en el paseo. */
+const SRV='https://marcadores-club.andymexico58.workers.dev',OFF=75000,LV={};let skew=0,FUENTE='vivo';
+try{FUENTE=localStorage.getItem('britania-datos')==='ejemplo'?'ejemplo':'vivo'}catch(e){}
+const idC=n=>'C'+String(n).padStart(2,'0');
+const cl9=v=>Math.max(0,Math.min(9,parseInt(v)||0));
+const ptx=v=>{v=String(v??'').trim();return /^a(d|v)?$/i.test(v)?'Ad':v.replace(/[^0-9Ad]/g,'').slice(0,2)};
+const enLinea=k=>!!(k&&k.ts&&Date.now()+skew-k.ts<OFF);
+/* Lo que muestra el marcador de la cancha n: juegos, sets, set en juego, puntos, sets terminados y nombres */
+const dat=n=>{
+ if(FUENTE==='ejemplo'){const[a,b,q,e]=SC[n-1];return{gA:a,gB:e,sA:b,sB:q,set:b+q+1,pt:PT[n-1],hist:setsEj(n),na:'JUGADOR A',nb:'JUGADOR B',ej:1}}
+ const k=LV[idC(n)],st=k&&k.state,as=k&&k.assign||{};
+ if(!st){const na=as.a||'',nb=as.b||'';return{gA:0,gB:0,sA:0,sB:0,set:1,pt:['',''],hist:[],na:na||'SIN PARTIDO',nb:nb||'',sin:!na&&!nb,off:1}}
+ const cur=st.cur|0,gm=(st.games&&st.games[cur])||[0,0],ss=st.sets||[0,0];
+ return{gA:cl9(gm[0]),gB:cl9(gm[1]),sA:cl9(ss[0]),sB:cl9(ss[1]),set:cl9(cur+1)||1,pt:st.fin?['','']:[ptx(st.pts&&st.pts[0]),ptx(st.pts&&st.pts[1])],
+  hist:(st.games||[]).slice(0,cur).map(g=>[cl9(g[0]),cl9(g[1])]).slice(-3),na:st.a||as.a||'JUGADOR A',nb:st.b||as.b||'JUGADOR B',tb:!!st.tb,fin:!!st.fin,win:st.win,off:!enLinea(k)}};
+const SCd=n=>{const d=dat(n);return[d.gA,d.sA,d.sB,d.gB]};
+const PTd=n=>dat(n).pt;
+const sets=n=>dat(n).hist;
+const say=n=>{const d=dat(n);if(d.sin)return`Cancha ${n}: sin partido asignado`;
+ const t=`${d.na} vs ${d.nb}: juegos ${d.gA}-${d.gB}, sets ${d.sA}-${d.sB}`+(d.fin?' · partido terminado':d.tb?' · muerte súbita':`, set ${d.set}`);
+ return`Cancha ${n}${d.ej?' (ejemplo)':d.off?' (sin señal)':' · en vivo'}: `+t};
 const at=s=>{s=Math.max(0,Math.min(tot,s));let i=1;while(i<D.length-1&&D[i]<s)i++;const t=(s-D[i-1])/(D[i]-D[i-1]),a=R[i-1][0],b=R[i][0];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
 const f0=n=>Math.round(n).toLocaleString('es-MX')+' m';
 const clock=m=>{const t=Math.round(m/1.4);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
@@ -180,10 +202,10 @@ const label=(t,bg)=>canvas(128,128,(g)=>{g.fillStyle=bg;g.beginPath();g.arc(64,6
 /* Tres modelos de marcador. w, h, d en metros.
    basico: una matriz WS2812B 8×32. normal: dos matrices 8×32, una por jugador, con hueco al centro.
    hub75: matriz fina de 128×32 con nombres. Las medidas de normal y hub75 son estimadas de las fotos */
-const FN={o:'01110 10001 10001 10001 10001 10001 10001 01110',0:'01110 10001 10011 10101 10101 11001 10001 01110',1:'00100 01100 00100 00100 00100 00100 00100 01110',2:'01110 10001 00001 00010 00100 01000 10000 11111',3:'01110 10001 00001 00110 00001 00001 10001 01110',4:'00010 00110 01010 10010 11111 00010 00010 00010',5:'11111 10000 11110 00001 00001 00001 10001 01110',6:'01110 10000 10000 11110 10001 10001 10001 01110'};
+const FN={o:'01110 10001 10001 10001 10001 10001 10001 01110',0:'01110 10001 10011 10101 10101 11001 10001 01110',1:'00100 01100 00100 00100 00100 00100 00100 01110',2:'01110 10001 00001 00010 00100 01000 10000 11111',3:'01110 10001 00001 00110 00001 00001 10001 01110',4:'00010 00110 01010 10010 11111 00010 00010 00010',5:'11111 10000 11110 00001 00001 00001 10001 01110',6:'01110 10000 10000 11110 10001 10001 10001 01110',7:'11111 00001 00010 00100 01000 01000 01000 01000',8:'01110 10001 10001 01110 10001 10001 10001 01110',9:'01110 10001 10001 10001 01111 00001 00001 01110'};
 const lamina=mat('#f7f7f5'),marco=new T.MeshBasicMaterial({color:'#f79a35'}),negro=mat('#1d1f22');
 const AB={J:'00111 00010 00010 00010 00010 10010 01100',U:'10001 10001 10001 10001 10001 10001 01110',G:'01110 10001 10000 10111 10001 10001 01110',A:'01110 10001 10001 11111 10001 10001 10001',D:'11110 10001 10001 10001 10001 10001 11110',O:'01110 10001 10001 10001 10001 10001 01110',R:'11110 10001 10001 11110 10100 10010 10001',B:'11110 10001 10001 11110 10001 10001 11110','-':'00000 00000 00000 11111 00000 00000 00000',' ':''};
-const SEG=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc'];
+const SEG=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg','abcdfg'];
 const led=(cols,rows,lit,k,mx,my)=>canvas(cols*k,rows*k,(g,w,h)=>{const m=k*(k<16?.08:.2),e=document.createElement('canvas');e.width=e.height=k;const q=e.getContext('2d');q.fillStyle='#63666a';q.fillRect(0,0,k,k);q.fillStyle='#34373b';q.fillRect(m,m,k-2*m,k-2*m);g.fillStyle=g.createPattern(e,'repeat');g.fillRect(0,0,w,h);
  for(const i in lit){const[x,y]=i.split(',');g.fillStyle=lit[i];g.fillRect(x*k+m,y*k+m,k-2*m,k-2*m);g.globalAlpha=.28;g.fillRect(x*k+1,y*k+1,k-2,k-2);g.globalAlpha=1}
  if(mx){g.fillStyle='#7f97a6';for(let x=mx;x<cols;x+=mx)g.fillRect(x*k-1,0,2,h);for(let y=my;y<rows;y+=my)g.fillRect(0,y*k-1,w,2)}});
@@ -196,25 +218,28 @@ const GN={...FN,0:FN.o,3:'11111 00010 00100 00010 00001 00001 10001 01110',6:'00
 // p = LED por punto de la letra (dígito de 5p × 8p)
 const big=(lit,ch,x0,y0,col,p)=>GN[ch].split(' ').forEach((r,y)=>[...r].forEach((q,x)=>{if(q==='1')for(let i=0;i<p*p;i++)lit[(x0+x*p+i%p)+','+(y0+y*p+(i/p|0))]=col}));
 /* Franja de nombres: si no cabe, corre como en los videos */
-const names=cols=>{const t='JUGADOR A  -  JUGADOR B',e=document.createElement('canvas');e.width=400;e.height=16;const g=e.getContext('2d');g.font='900 13px Arial,sans-serif';const w=Math.ceil(g.measureText(t).width),fit=w<=cols,L=fit?cols:Math.max(cols,w+24);g.fillText(t,fit?(cols-w)/2|0:2,13);const d=g.getImageData(0,0,400,16).data,lit={};for(let y=0;y<16;y++)for(let x=0;x<L;x++)if(d[(y*400+x)*4+3]>120)lit[x+','+y]='#ffe95a';return{lit,L,fit}};
-const board=(c,o)=>{const m=MD[c.md],{w,h,d}=m,[a,b,q,e]=SC[c.n-1],z=d/2;
+const names=(cols,n)=>{const dn=dat(n),t=dn.sin?'SIN PARTIDO':(dn.na+'  -  '+dn.nb).toUpperCase(),e=document.createElement('canvas');e.width=400;e.height=16;const g=e.getContext('2d');g.font='900 13px Arial,sans-serif';const w=Math.ceil(g.measureText(t).width),fit=w<=cols,L=fit?cols:Math.max(cols,w+24);g.fillText(t,fit?(cols-w)/2|0:2,13);const d=g.getImageData(0,0,400,16).data,lit={};for(let y=0;y<16;y++)for(let x=0;x<L;x++)if(d[(y*400+x)*4+3]>120)lit[x+','+y]='#ffe95a';return{lit,L,fit}};
+/* Texto de nombre en LED: se achica hasta caber en w columnas */
+const txtLit=(lit,t,x0,w,y0,h,col)=>{t=String(t||'').toUpperCase();const e=document.createElement('canvas');e.width=w;e.height=h+2;const g=e.getContext('2d');let f=h+1;do{g.font=`900 ${f}px Arial,sans-serif`;f--}while(f>5&&g.measureText(t).width>w);
+ while(t.length>1&&g.measureText(t).width>w)t=t.slice(0,-1);const tw=g.measureText(t).width;g.fillText(t,Math.max(0,(w-tw)/2|0),h);const q=g.getImageData(0,0,w,h+2).data;for(let y=0;y<h+2;y++)for(let x=0;x<w;x++)if(q[(y*w+x)*4+3]>110)lit[(x0+x)+','+(y0+y)]=col};
+const board=(c,o)=>{const m=MD[c.md],{w,h,d}=m,[a,b,q,e]=SCd(c.n),z=d/2,ns=dat(c.n).set;
  const p=(g,m,x,y,z)=>{const k=new T.Mesh(g,m);k.position.set(x,y,z);k.castShadow=true;o.add(k);return k};
  const face=(tx,fw,fh,y)=>p(new T.PlaneGeometry(fw,fh),new T.MeshBasicMaterial({map:tx}),0,y,z-.0014);
  p(new T.BoxGeometry(w,h,d-.002),lamina,0,0,-.001);
  [-1,1].forEach(k=>{p(new T.BoxGeometry(w,.01,.006),marco,0,k*(h/2-.005),z);p(new T.BoxGeometry(.01,h-.02,.006),marco,k*(w/2-.005),0,z)});
- if(c.md==='basico'){const lit={};[[a,0,'#57dcff'],[b,7,'#ffa62b'],[b+q+1,13,'#ffffff'],[q,20,'#ffa62b'],[e,27,'#57dcff']].forEach(([v,x,k])=>glyph(lit,FN[v],x,0,k));face(led(32,8,lit,32),.32,.08,0);
+ if(c.md==='basico'){const lit={};[[a,0,'#57dcff'],[b,7,'#ffa62b'],[ns,13,'#ffffff'],[q,20,'#ffa62b'],[e,27,'#57dcff']].forEach(([v,x,k])=>glyph(lit,FN[v],x,0,k));face(led(32,8,lit,32),.32,.08,0);
   ['#d8262c','#e0c060','#7a2a93','#1d1f22','#2478c8','#219a4a'].forEach((k,i)=>p(new T.CylinderGeometry(.011,.011,.012,16),mat(k),-.1+i*.04,-h/2-.005,.02))}
  if(c.md==='normal'){[[b,a,.0525],[q,e,-.0525]].forEach(([s,j,y])=>{const lit={};glyph(lit,FN[s||'o'],5,0,'#ffe14d');glyph(lit,FN[j||'o'],14,0,'#ffffff');face(led(32,8,lit,32),.32,.08,y)});
   // cable a la vista en el hueco entre las dos matrices
   const cv=new T.CatmullRomCurve3([[-.13,-.012],[-.148,-.002],[-.135,.007],[-.06,.005],[.04,-.004],[.12,-.007],[.158,-.002]].map(([x,y])=>new T.Vector3(x,y,z+.001)));p(new T.TubeGeometry(cv,40,.0022,6),mat('#f3e6bd'),0,0,0)}
- if(c.md==='hub75'){const lit={};[['JUGADOR A',4],['-',62],['JUGADOR B',71]].forEach(([s,x])=>[...s].forEach((k,i)=>glyph(lit,AB[k],x+i*6,2,'#ffffff')));
+ if(c.md==='hub75'){const lit={};{const D=dat(c.n);txtLit(lit,D.na,1,58,1,8,'#ffffff');if(!D.sin){glyph(lit,AB['-'],61,2,'#ffffff');txtLit(lit,D.nb,68,59,1,8,'#ffffff')}}
   const bar=(x,y,w,h,k)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)lit[(x+i)+','+(y+j)]=k};
   [[a,46,'#57dcff'],[e,73,'#ffffff']].forEach(([v,x,k])=>[...SEG[v]].forEach(s=>({a:()=>bar(x+1,12,7,2,k),d:()=>bar(x+1,29,7,2,k),g:()=>bar(x+1,20,7,2,k),f:()=>bar(x,13,2,8,k),b:()=>bar(x+7,13,2,8,k),e:()=>bar(x,21,2,9,k),c:()=>bar(x+7,21,2,9,k)})[s]()));
   face(led(128,32,lit,12),.64,.16,0)}
  c.tk=null;if(m.c){const lit={},k0=m.p||2,gp=m.gap||0,x0=(m.c-32*k0)/2,y0=(16+m.r-16*k0-gp)/2,aw=w-.02,ah=h-.02;
-  [0,1].forEach(i=>{const y=y0+i*(8*k0+gp),t=PT[c.n-1][i];[...t].forEach((v,j)=>big(lit,v,x0+(2-t.length+j)*6*k0,y,'#ff5a4d',k0));const S=[...sets(c.n).map(v=>[v[i],'#b9f6ff']),[i?e:a,'#ffe95a']];S.forEach(([v,k],j)=>big(lit,v,x0+(15+j*6)*k0,y,k,k0))});
+  [0,1].forEach(i=>{const y=y0+i*(8*k0+gp),t=PTd(c.n)[i];[...t].forEach((v,j)=>big(lit,v,x0+(2-t.length+j)*6*k0,y,'#ff5a4d',k0));const S=[...sets(c.n).map(v=>[v[i],'#b9f6ff']),[i?e:a,'#ffe95a']];S.forEach(([v,k],j)=>big(lit,v,x0+(15+j*6)*k0,y,k,k0))});
   face(led(m.c,m.r,lit,m.k,m.mx,m.my),aw,ah,0);
-  const N=names(m.c),tx=led(N.L,16,N.lit,m.k),sh=ah*16/m.r,o2=p(new T.PlaneGeometry(aw,sh),new T.MeshBasicMaterial({map:tx}),0,ah/2-sh/2,z);o2.castShadow=false;if(!N.fit){tx.wrapS=T.RepeatWrapping;tx.repeat.x=m.c/N.L;c.tk={tx,L:N.L}}
+  const N=names(m.c,c.n),tx=led(N.L,16,N.lit,m.k),sh=ah*16/m.r,o2=p(new T.PlaneGeometry(aw,sh),new T.MeshBasicMaterial({map:tx}),0,ah/2-sh/2,z);o2.castShadow=false;if(!N.fit){tx.wrapS=T.RepeatWrapping;tx.repeat.x=m.c/N.L;c.tk={tx,L:N.L}}
   ['#d8262c','#e0c060','#7a2a93','#1d1f22','#2478c8','#219a4a'].forEach((k,i)=>p(new T.CylinderGeometry(.016,.016,.014,16),mat(k),-.125+i*.05,-h/2-.006,.012))}
  if(m.wall)return;
  p(new T.CylinderGeometry(.012,.012,.03,12),negro,0,-h/2-.014,-.012);p(new T.CylinderGeometry(.02,.02,.12,10),post,0,-h/2-.06,-.012)};
@@ -320,7 +345,7 @@ let mk='';const code=c=>c.md+':'+c.pl+':'+c.su,opts=k=>Object.entries(MD).map(([
 const modUI=()=>{const n=cur(),c=C[n-1],k=n+code(c);if(k===mk)return;mk=k;$('mq').textContent='Marcador de la cancha '+n;$('sm').value=c.md;$('mt').hidden=!MD[c.md].wall;const l=$('pl').options[1];l.disabled=!c.sp2.lateral;l.textContent=c.sp2.lateral?'Lateral':'Lateral (sin reja en esta cancha)';$('pl').value=place(c);$('su').value=c.su};
 const setModel=(list,o)=>{list.forEach(n=>{const c=C[n-1],k=code(c);Object.assign(c,o);if(code(c)!==k)setBoard(c);$('md'+n).value=c.md});try{localStorage.setItem(KEY,JSON.stringify(C.map(code)))}catch(e){}mk='';modUI();dirty=true};
 $('sm').innerHTML=opts();
-$('ml').innerHTML=C.map(c=>`<label for="md${c.n}">Cancha ${c.n}<select id="md${c.n}">${opts(c.md)}</select></label>`).join('');
+$('ml').innerHTML=C.map(c=>`<label for="md${c.n}">Cancha ${c.n}<select id="md${c.n}">${opts(c.md)}</select><small class="lv" id="lv${c.n}"></small></label>`).join('');
 $('sz').innerHTML=Object.values(MD).map(m=>`<tr><td>${m.t}</td>${[m.h,m.w,m.d].map(v=>`<td>${+(v*100).toFixed(1)}</td>`).join('')}</tr>`).join('');
 $('ml').onchange=e=>setModel([+e.target.id.slice(2)],{md:e.target.value});
 [['sm','md'],['pl','pl'],['su','su']].forEach(([i,k])=>$(i).onchange=e=>setModel([cur()],{[k]:e.target.value}));
@@ -370,7 +395,30 @@ const draw=()=>{if(mode==='iso'){const a=$('stage').clientWidth/$('stage').clien
  ren.render(sc,mode==='iso'?iso:eye);ren.shadowMap.autoUpdate=false;dirty=false};
 let last=performance.now();const loop=t=>{const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;step(dt);if(dirty)draw();requestAnimationFrame(loop)};
 const ro=new ResizeObserver(size);ro.observe($('stage'));size();setMode('iso');requestAnimationFrame(loop);
+/* Un marcador cambió: se vuelve a dibujar sólo esa cancha, con el modelo que tenga elegido */
+refrescar=n=>{setBoard(C[n-1]);mk='';hud();dirty=true};
 };
+let refrescar=()=>{};
+const firma=n=>JSON.stringify(dat(n));const FIR={},PEN=new Set();let tPen=0;
+const lista=()=>C.forEach(c=>{const e=$('lv'+c.n);if(!e)return;const d=dat(c.n);e.textContent=d.ej?'ejemplo':d.sin?'sin partido':`${d.na} ${d.gA}-${d.gB} ${d.nb}`+(d.off?' · sin señal':'');e.classList.toggle('on',!d.ej&&!d.off&&!d.sin)});
+const estado=on=>{const e=$('live');if(FUENTE==='ejemplo'){e.textContent='● datos de ejemplo';e.className='';return}const n=C.filter(c=>enLinea(LV[idC(c.n)])).length;e.textContent=on?`● en vivo · ${n} de 14 marcadores con señal`:'● reconectando…';e.className=on?'on':'off'};
+/* Junta los cambios y redibuja cada cancha a lo más 2 veces por segundo */
+const cambio=()=>{C.forEach(c=>{const f=firma(c.n);if(FIR[c.n]!==f){FIR[c.n]=f;PEN.add(c.n)}});if(!tPen)tPen=setTimeout(()=>{tPen=0;PEN.forEach(n=>refrescar(n));PEN.clear();lista()},450)};
+let vivoOk=false,okTs=0;const ok=v=>{if(v)okTs=Date.now();vivoOk=v||Date.now()-okTs<45000;estado(vivoOk)};
+const recibe=(k)=>{if(k&&k.c)LV[k.c]=Object.assign(LV[k.c]||{},k)};
+const cargar=async()=>{try{const r=await fetch(SRV+'/api/marcadores',{cache:'no-store'});const d=await r.json();skew=(d.now||Date.now())-Date.now();for(const c in d.courts)recibe(d.courts[c]);ok(true)}catch(e){ok(false)}cambio()};
+let es=null;
+const conectar=()=>{try{es&&es.close()}catch(e){}if(!window.EventSource)return;es=new EventSource(SRV+'/api/stream');
+ es.addEventListener('snap',e=>{const d=JSON.parse(e.data);skew=d.now-Date.now();for(const c in d.courts)recibe(d.courts[c]);ok(true);cambio()});
+ es.addEventListener('upd',e=>{recibe(JSON.parse(e.data));okTs=Date.now();cambio()});
+ es.addEventListener('seen',e=>{const d=JSON.parse(e.data);if(LV[d.c])Object.assign(LV[d.c],d);ok(true)});
+ es.onopen=()=>ok(true);es.onerror=()=>ok(false)};
+$('src').value=FUENTE;
+$('src').onchange=e=>{FUENTE=e.target.value==='ejemplo'?'ejemplo':'vivo';try{localStorage.setItem('britania-datos',FUENTE)}catch(x){}estado(vivoOk);cambio()};
+cargar();conectar();
+/* Por si el navegador corta la conexión en vivo: repaso cada 30 s, y al volver a la pestaña */
+setInterval(()=>{if(!document.hidden)cargar()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();if(!es||es.readyState===2)conectar()}});
 try{if(!window.THREE)throw 0;start()}catch(e){console.error(e);$('msg').hidden=false;$('msg').textContent='Este navegador no pudo abrir el modelo 3D. La tabla de metros sigue disponible abajo.'}
 }
 </script>
