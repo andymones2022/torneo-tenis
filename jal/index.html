@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tenis Jalisco · Paseo virtual por las canchas</title>
+<meta name="description" content="Recorre en 3D las canchas de tenis y pádel de los clubes de Guadalajara y su zona metropolitana: 17 clubes, 165 canchas de tenis y 52 de pádel, con marcadores LED.">
+<meta name="theme-color" content="#15803d">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background-color:#f3f4f6}</style>
+</head>
+<body class="min-h-screen">
+<header class="bg-white shadow-sm">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div><h1 class="text-2xl md:text-3xl font-bold text-green-800">🎾 Tenis Jalisco</h1>
+      <p class="text-sm text-gray-600">Paseo virtual por las canchas de los clubes de Guadalajara y su zona metropolitana</p></div>
+    <nav class="flex flex-wrap gap-2 text-sm">
+      <a href="https://tenisqro.com" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis Querétaro</a>
+      <a href="https://tenismich.com" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded font-bold">Tenis Michoacán</a>
+    </nav>
+  </div>
+</header>
+<main class="max-w-6xl mx-auto px-4 py-4">
+  <section class="bg-white rounded-lg shadow-md p-4">
+    <h2 class="text-xl font-bold text-green-800">🎾 Paseo virtual · Clubes de Guadalajara y su zona metropolitana</h2>
+    <p class="text-sm text-gray-600 mb-3">17 clubes, 165 canchas de tenis y 52 de pádel. Elige uno para recorrerlo.</p>
+    <div id="clubes" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-3"></div>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <span id="aviso" class="text-sm text-gray-600">Marcadores de ejemplo: este club todavía no tiene marcadores físicos conectados.</span>
+      <a id="completa" href="#" target="_blank" rel="noopener" class="bg-green-700 hover:bg-green-800 text-white text-sm font-bold px-4 py-2 rounded">Abrir en página completa</a>
+    </div>
+    <iframe id="vista" title="Paseo virtual" class="w-full rounded-lg border border-gray-300" style="display:block;width:100%;height:85vh;min-height:520px"></iframe>
+  </section>
+  <p class="text-xs text-gray-500 mt-4 mb-6">Modelos no oficiales: la posición de las canchas se midió sobre la vista satelital y puede variar un par de metros; la numeración de canchas es propia. Cada recorrido explica qué tan seguro es su conteo.</p>
+</main>
+<script>
+const CLUBES=[{"id": "chapalita", "n": "Club Atlas Chapalita", "t": 18, "p": 4}, {"id": "colomos", "n": "Club Atlas Colomos", "t": 17, "p": 5}, {"id": "gcc", "n": "Guadalajara Country Club", "t": 15, "p": 6}, {"id": "hsj", "n": "Club Hacienda San Javier", "t": 12, "p": 5}, {"id": "monteverde", "n": "Club Privado MonteVerde", "t": 12, "p": 0}, {"id": "valle", "n": "Club Valle Real", "t": 11, "p": 5}, {"id": "sanjavier", "n": "San Javier Club", "t": 10, "p": 6}, {"id": "anita", "n": "Club de Golf Santa Anita", "t": 10, "p": 3}, {"id": "colina", "n": "Club de la Colina", "t": 10, "p": 1}, {"id": "panam", "n": "Centro Panamericano de Tenis", "t": 10, "p": 0}, {"id": "provi", "n": "Club Deportivo Providencia", "t": 8, "p": 4}, {"id": "pinos", "n": "Club Deportivo Los Pinos", "t": 8, "p": 0}, {"id": "canadas", "n": "Las Cañadas Country Club", "t": 6, "p": 5}, {"id": "municipal", "n": "Escuela Municipal de Tenis", "t": 6, "p": 4}, {"id": "bancario", "n": "Club Deportivo Bancario", "t": 6, "p": 2}, {"id": "atlascc", "n": "Atlas Country Club", "t": 3, "p": 2}, {"id": "hreal", "n": "Club Deportivo Hacienda Real", "t": 3, "p": 0}];
+let sel='';
+function ver(id,empuja){
+  const c=CLUBES.find(x=>x.id===id)||CLUBES[0];if(c.id===sel)return;sel=c.id;
+  const url='paseo-'+c.id+'.html';
+  document.getElementById('clubes').innerHTML=CLUBES.map(x=>`<button onclick="ver('${x.id}',1)" aria-pressed="${x.id===c.id}" class="text-left rounded-lg border-2 px-3 py-2 ${x.id===c.id?'border-green-700 bg-green-50':'border-gray-300 bg-white hover:border-green-500'}"><b class="block text-sm text-green-900">${x.n}</b><span class="block text-xs text-gray-600">${x.t} de tenis${x.p?' · '+x.p+' de pádel':''}</span></button>`).join('');
+  document.getElementById('vista').src=url;document.getElementById('vista').title='Paseo virtual por las canchas de '+c.n;
+  document.getElementById('completa').href=url;document.title=c.n+' · Tenis Jalisco';
+  if(empuja)history.replaceState(null,'','#'+c.id);
+}
+ver(location.hash.slice(1));
+addEventListener('hashchange',()=>ver(location.hash.slice(1)));
+</script>
+</body>
+</html>
