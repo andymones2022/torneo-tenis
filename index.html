@@ -177,6 +177,7 @@
         <button id="btn_Posiciones" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Posiciones')" title="Las tablas de todas las categorías en una sola pantalla">🏅 Posiciones</button>
         <button id="btn_Marcadores" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Marcadores')" title="Los marcadores de cada cancha en vivo, como se ven en el display, con sus botones virtuales">📺 Marcadores</button>
         <button id="btn_Paseo" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Paseo')" title="Recorrido virtual en 3D por las canchas de los clubes de Morelia">🎾 Paseo virtual</button>
+        <button id="btn_Directorio" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Directorio')" title="Clubes con canchas de tenis y pádel en todo Michoacán">📍 Canchas de Michoacán</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
         <button id="btn_Capturistas" class="solo-admin solo-nube tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Capturistas')">🔐 Capturistas <span id="badge_pend" class="bg-red-600 text-white text-xs font-bold rounded-full px-2" style="display:none"></span></button>
 <span id="tabs-cats" style="display:contents"></span>
@@ -252,6 +253,8 @@
     <div id="tab_Marcadores" class="tab-content"></div>
     <!-- Pestaña Paseo virtual: carga la página del club elegido -->
     <div id="tab_Paseo" class="tab-content"></div>
+    <!-- Pestaña Directorio: clubes con canchas de tenis y pádel en Michoacán -->
+    <div id="tab_Directorio" class="tab-content"></div>
 
     <!-- Pestaña Capturistas (solo administradores, modo nube) -->
     <div id="tab_Capturistas" class="tab-content"></div>
@@ -770,7 +773,7 @@ function aplicarModo() {
     document.body.classList.toggle('viewer', !puedeEditar());
     pintarBarra();
     let act = tabActiva();
-    if (!puedeEditar() && !categorias.includes(act) && act !== 'Programacion' && act !== 'Torneos' && act !== 'Inicio' && act !== 'Paseo') openTab(catsActivas().find(c => getActivos(db, c).length) || 'Torneos');
+    if (!puedeEditar() && !categorias.includes(act) && act !== 'Programacion' && act !== 'Torneos' && act !== 'Inicio' && act !== 'Paseo' && act !== 'Directorio') openTab(catsActivas().find(c => getActivos(db, c).length) || 'Torneos');
     else refrescarUI(true);
 }
 
@@ -1634,6 +1637,110 @@ function verPaseo(id) {
         <iframe src="${url}" title="Paseo virtual por las canchas de ${c.n}" class="w-full rounded-lg border border-gray-300" style="display:block;width:100%;height:85vh;min-height:520px"></iframe>`;
 }
 
+/* ---------- Directorio: clubes con canchas de tenis y pádel en Michoacán ----------
+   t = canchas de tenis, p = canchas de pádel (null = el club las tiene pero no se sabe cuántas).
+   paseo = id de su recorrido virtual (paseo-<id>.html). Datos públicos (sitios de los clubes, Playtomic,
+   directorios de pádel, convocatorias); conviene confirmarlos con cada club. Para agregar uno, añadir su renglón. */
+const DIRECTORIO = [
+    // Morelia: los seis clubes del paseo virtual
+    { c: 'Morelia', n: 'Club Britania', t: 14, p: 2, dir: 'Av. México 475, Américas Britania', paseo: 'britania', priv: true },
+    { c: 'Morelia', n: 'Club de Golf Tres Marías', t: 14, p: 10, dir: 'Av. Tres Marías 1000', paseo: 'tresmarias', priv: true, nota: 'Sede del Morelia Open (ATP Challenger 125)' },
+    { c: 'Morelia', n: 'Club Campestre de Morelia', t: 9, p: 3, dir: 'Av. del Campestre 1540, Col. Exhacienda El Molino', tel: '443 314 1203', paseo: 'campestre', priv: true },
+    { c: 'Morelia', n: 'Club Campestre Erandeni', t: 9, p: 1, dir: 'Carretera a Salamanca km 6.5, Tarímbaro', paseo: 'erandeni', priv: true },
+    { c: 'Morelia', n: 'Country Club Las Huertas', t: 7, p: 0, dir: 'Morelia', paseo: 'huertas', priv: true },
+    { c: 'Morelia', n: 'Club Altozano', t: 6, p: 2, dir: 'Bosque Monarca', paseo: 'altozano', priv: true },
+    // Morelia: clubes de pádel
+    { c: 'Morelia', n: 'Pádel Bros Club', t: 0, p: 8, dir: 'Villas del Monte 511', pt: 'padel-bros-club' },
+    { c: 'Morelia', n: 'Topsport Padel Club', t: 0, p: 7, dir: 'Av. Acueducto 758, Chapultepec Norte', pt: 'topsport-padel-club' },
+    { c: 'Morelia', n: 'Blue Padel Club', t: 0, p: 6, dir: 'Obrajeros de Nurio 461, Vasco de Quiroga', pt: 'blue-padel-club-morelia' },
+    { c: 'Morelia', n: 'Nostro Padel Club', t: 0, p: 6, dir: 'Batalla de Casa Mata 1250', pt: 'nostro-padel-club' },
+    { c: 'Morelia', n: 'Ananda Padel House', t: 0, p: 4, dir: 'Cutzi 429', pt: 'ananda-padel-house' },
+    { c: 'Morelia', n: 'Americas Pádel Club', t: 0, p: 4, dir: 'Fracc. Las Américas' },
+    { c: 'Morelia', n: 'Padel X Club', t: 0, p: 4, dir: 'Privada de Acatempan 63, Loma de los Piñones', pt: 'padel-x-club' },
+    { c: 'Morelia', n: 'Pádel Arcángeles', t: 0, p: 3, dir: 'Salvador Iriarte 50', pt: 'arcangeles' },
+    { c: 'Morelia', n: 'Pádel Box Powered by Herso', t: 0, p: 3, dir: 'Morelia' },
+    // Uruapan
+    { c: 'Uruapan', n: 'Pro Pádel Uruapan', t: 0, p: 6, dir: 'Priv. Latinoamericana 5, Col. Los Ángeles', pt: 'pro-padel-uruapan', nota: 'También tiene cancha de pickleball' },
+    { c: 'Uruapan', n: 'Pure Padel Uruapan', t: 0, p: 6, dir: 'Honduras 587, Col. Los Ángeles', pt: 'pure-padel-uruapan', nota: 'Canchas techadas' },
+    { c: 'Uruapan', n: 'Industrial Padel Center', t: 0, p: 4, dir: 'Boulevard Industrial 1750', pt: 'industrial-padel-center' },
+    { c: 'Uruapan', n: 'Padel Street', t: 0, p: 4, dir: 'Diagonal de Aldama 235', pt: 'padel-street' },
+    { c: 'Uruapan', n: 'Blue Padel UPN', t: 0, p: 3, dir: 'Honduras 63, Col. Los Ángeles', pt: 'blue-padel-upn', nota: 'También tiene pickleball' },
+    { c: 'Uruapan', n: 'Match Point Padel', t: 0, p: 1, dir: 'Canoa 1431, El Mirador' },
+    // Pátzcuaro
+    { c: 'Pátzcuaro', n: 'Pure Padel Pátzcuaro', t: 0, p: 4, dir: 'Libramiento Ignacio Zaragoza 603', pt: 'pure-padel-patzcuaro', nota: 'Canchas techadas' },
+    // Zamora y Jacona
+    { c: 'Zamora', n: 'Club Campestre de Zamora', t: null, p: 0, dir: 'Calzada Zamora-Jacona km 2.5', priv: true, nota: 'Sede de torneos estatales y nacionales de tenis' },
+    { c: 'Zamora', n: 'Club Deportivo La Hacienda', t: null, p: 0, dir: 'Carretera a Jacona 1900, La Nueva Luneta', tel: '351 515 5166', priv: true, nota: 'Subsede de torneos nacionales de tenis' },
+    { c: 'Zamora', n: 'Green Padel Sports Zamora', t: 0, p: 3, dir: 'Zamora' },
+    { c: 'Zamora', n: 'Padel Club Zamora', t: 0, p: 1, dir: 'Av. Manuel Gómez Morín 213, Bugambilias', tel: '33 1862 5821' },
+    { c: 'Zamora', n: 'Super Padel Zamora', t: 0, p: 1, dir: 'Francisco I. Madero Norte 1385, La Floresta' },
+    { c: 'Jacona', n: 'Black Racket Club', t: 0, p: 6, dir: 'Jacona de Plancarte' },
+    { c: 'Jacona', n: 'Pádel Club Jacona', t: 0, p: 5, dir: 'Jacona de Plancarte' },
+    // Zacapu
+    { c: 'Zacapu', n: 'Open Padel Zacapu', t: 0, p: 4, dir: 'Avenida 4, Manzana 5', tel: '436 148 1099', pt: 'open-padel-zacapu', nota: 'Canchas techadas' },
+    { c: 'Zacapu', n: 'Central Padel Zacapu', t: 0, p: null, dir: 'Luis Guzmán 115', pt: 'central-padel-zacapu' },
+    { c: 'Zacapu', n: 'Padel Voodoo Zacapu', t: 0, p: null, dir: 'Zacapu' },
+    // La Piedad y Sahuayo
+    { c: 'La Piedad', n: 'Club Padel LP', t: 0, p: 5, dir: 'La Piedad de Cabadas' },
+    { c: 'Sahuayo', n: 'Club Padel 18', t: 0, p: 4, dir: 'Progreso de Michoacán 370, Col. Popular', pt: 'club-padel-18', nota: 'Canchas techadas' },
+    // Lázaro Cárdenas
+    { c: 'Lázaro Cárdenas', n: 'Camelinas Club Deportivo', t: 0, p: 8, dir: 'Avenida del Canal 77', tel: '753 109 3959', pt: 'camelinas-club-deportivo' },
+    { c: 'Lázaro Cárdenas', n: 'Marea Padel Club', t: 0, p: 7, dir: 'Entronque a la Isla del Cayacal, Av. Las Palmas, Col. Del Carmen', pt: 'marea-padel-club' }
+];
+const dirUI = { c: '', d: '', q: '' };
+function dirFiltrados() {
+    const q = dirUI.q.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return DIRECTORIO.filter(x => (!dirUI.c || x.c === dirUI.c)
+        && (!dirUI.d || (dirUI.d === 't' ? x.t !== 0 : x.p !== 0))
+        && (!q || (x.n + ' ' + x.c + ' ' + x.dir).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)));
+}
+function renderDirectorio() {
+    const el = document.getElementById('tab_Directorio');
+    const ciudades = [...new Set(DIRECTORIO.map(x => x.c))];
+    const sum = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
+    if (!el.dataset.listo) {
+        el.dataset.listo = '1';
+        el.innerHTML = `<h2 class="text-xl font-bold text-green-800">📍 Canchas de tenis y pádel en Michoacán</h2>
+            <p class="text-sm text-gray-600 mb-3">Clubes por ciudad. Los que tienen <b>paseo virtual</b> se pueden recorrer en 3D. Los datos vienen de fuentes públicas: confírmalos con cada club antes de ir.</p>
+            <div class="flex flex-wrap gap-2 mb-3">
+                <select id="dir_c" class="border rounded px-2 py-1 text-sm" aria-label="Ciudad"><option value="">Todas las ciudades</option>${ciudades.map(c => `<option>${c}</option>`).join('')}</select>
+                <select id="dir_d" class="border rounded px-2 py-1 text-sm" aria-label="Deporte"><option value="">Tenis y pádel</option><option value="t">Solo con tenis</option><option value="p">Solo con pádel</option></select>
+                <input id="dir_q" type="search" placeholder="Buscar club o colonia…" class="border rounded px-2 py-1 text-sm flex-1" style="min-width:180px">
+            </div>
+            <div id="dir_res"></div>
+            <p class="text-xs text-gray-500 mt-4">¿Falta tu club o cambió algún dato? Avísanos para agregarlo. También puedes ver <a class="text-green-700 underline" href="https://tenisjal.com" target="_blank" rel="noopener">Tenis Jalisco</a> y <a class="text-green-700 underline" href="https://tenisqro.com" target="_blank" rel="noopener">Tenis Querétaro</a>.</p>`;
+        ['dir_c', 'dir_d'].forEach(id => document.getElementById(id).onchange = e => { dirUI[id.slice(4)] = e.target.value; pintarDirectorio(); });
+        document.getElementById('dir_q').oninput = e => { dirUI.q = e.target.value; pintarDirectorio(); };
+    }
+    pintarDirectorio();
+}
+function pintarDirectorio() {
+    const l = dirFiltrados(), sum = k => l.reduce((a, x) => a + (x[k] || 0), 0);
+    const ciudades = [...new Set(l.map(x => x.c))];
+    const cnt = (v, s) => v === 0 ? '' : v == null ? s + ' (por confirmar)' : v + ' de ' + s;
+    const tarjeta = x => {
+        const mapa = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.n + ', ' + x.dir + ', ' + x.c + ', Michoacán');
+        const dep = [cnt(x.t, 'tenis'), cnt(x.p, 'pádel')].filter(Boolean).join(' · ');
+        return `<div class="rounded-lg border border-gray-300 bg-white p-3">
+            <b class="block text-green-900">${esc(x.n)}</b>
+            <span class="block text-xs font-bold text-green-700">${dep}${x.priv ? ' · <span class="text-gray-500 font-normal">club privado</span>' : ''}</span>
+            <span class="block text-xs text-gray-600 mt-1">${esc(x.dir)}${x.dir === x.c ? '' : ', ' + esc(x.c)}</span>
+            ${x.tel ? `<a class="block text-xs text-green-700 mt-1" href="tel:+52${x.tel.replace(/\D/g, '')}">📞 ${x.tel}</a>` : ''}
+            ${x.nota ? `<span class="block text-xs text-gray-500 mt-1">${esc(x.nota)}</span>` : ''}
+            <div class="flex flex-wrap gap-1 mt-2">
+                ${x.paseo ? `<button onclick="openTab('Paseo');verPaseo('${x.paseo}')" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-2 py-1 rounded">🎾 Paseo virtual</button>` : ''}
+                <a href="${mapa}" target="_blank" rel="noopener" class="border border-green-700 text-green-800 text-xs font-bold px-2 py-1 rounded">🗺️ Cómo llegar</a>
+                ${x.pt ? `<a href="https://playtomic.com/clubs/${x.pt}" target="_blank" rel="noopener" class="border border-gray-400 text-gray-700 text-xs font-bold px-2 py-1 rounded">Reservar en Playtomic</a>` : ''}
+            </div></div>`;
+    };
+    document.getElementById('dir_res').innerHTML = `<p class="text-sm font-bold text-gray-700 mb-2">${l.length} ${l.length === 1 ? 'club' : 'clubes'} en ${ciudades.length} ${ciudades.length === 1 ? 'ciudad' : 'ciudades'} · ${sum('t')} canchas de tenis y ${sum('p')} de pádel contadas</p>`
+        + (l.length ? ciudades.map(c => { const lc = l.filter(x => x.c === c);
+            return `<h3 class="font-bold text-green-800 mt-3 mb-1">${c} <span class="text-xs text-gray-500 font-normal">(${lc.length} ${lc.length === 1 ? 'club' : 'clubes'})</span></h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${lc.map(tarjeta).join('')}</div>`; }).join('')
+            : '<p class="text-sm text-gray-500">No hay clubes con esos filtros.</p>');
+}
+window.addEventListener('load', () => { if ((location.hash || '').toLowerCase() === '#directorio') setTimeout(() => openTab('Directorio'), 800); });
+
 function openTab(tabName) {
     document.querySelectorAll('.tab-content, .tab-btn').forEach(el => el.classList.remove('active'));
     document.getElementById('tab_' + tabName).classList.add('active');
@@ -1652,6 +1759,7 @@ function openTab(tabName) {
     if (tabName === 'Inicio') renderInicio();
     if (tabName === 'Marcadores' && window.renderMarcadores) renderMarcadores();
     if (tabName === 'Paseo') renderPaseo();
+    if (tabName === 'Directorio') renderDirectorio();
     marcarNavApp();
 }
 
@@ -6383,6 +6491,7 @@ function menuApp(k) {
         it.push(['🗓️ Programación de hoy', "irTab('Hoy')"], ['📺 Pantalla del torneo<br><span class="text-xs text-gray-500">Posiciones, resultados y programación rotando</span>', "cerrarSheet();abrirEnlace(location.pathname + '?v=carrusel', true, 'vista_carrusel')"],
             ['📺 Marcadores en vivo<br><span class="text-xs text-gray-500">Cada cancha como se ve en su display</span>', "irTab('Marcadores')"],
             ['🎾 Paseo virtual<br><span class="text-xs text-gray-500">Recorre en 3D los clubes de Morelia</span>', "irTab('Paseo')"],
+            ['📍 Canchas de Michoacán<br><span class="text-xs text-gray-500">Clubes de tenis y pádel por ciudad</span>', "irTab('Directorio')"],
             ['📣 Resultados', "irTab('Resultados')"], ['🏅 Tablas de posiciones', "irTab('Posiciones')"],
             ['🏆 Torneos', "irTab('Torneos')"], ['📅 Horarios y canchas', "irTab('Programacion')"], ['📱 QR para compartir el torneo', 'cerrarSheet();mostrarQR(ctxSitio())']);
         if (window.pwaPuedeInstalar && pwaPuedeInstalar()) it.unshift(['📲 Instalar la app en este dispositivo', 'cerrarSheet();pwaInstalar()']);
