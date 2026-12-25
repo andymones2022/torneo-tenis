@@ -23,6 +23,18 @@ body.incrustado header{display:none}
 </style>
 </head>
 <body class="min-h-screen">
+<div id="acceso" class="fixed inset-0 z-50 bg-gray-100 flex items-center justify-center p-4">
+  <form id="fAcceso" class="bg-white rounded-lg shadow-lg p-6 w-full max-w-sm space-y-3" autocomplete="on">
+    <h1 class="text-xl font-bold text-green-800">💼 Inversión por club</h1>
+    <p class="text-sm text-gray-600">Área de administración. Los costos están cifrados y solo se abren con el usuario y la contraseña.</p>
+    <label class="block text-sm"><span class="font-bold">Usuario</span><input id="aU" name="username" autocomplete="username" required class="mt-1 w-full border border-gray-300 rounded px-2 py-1.5"></label>
+    <label class="block text-sm"><span class="font-bold">Contraseña</span><input id="aP" name="password" type="password" autocomplete="current-password" required class="mt-1 w-full border border-gray-300 rounded px-2 py-1.5"></label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="aR"> Recordar en este equipo</label>
+    <button class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2 rounded">Entrar</button>
+    <p id="aE" class="text-sm text-red-600 h-5"></p>
+  </form>
+</div>
+
 <header class="bg-white shadow-sm">
   <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
     <div><h1 class="text-2xl md:text-3xl font-bold text-green-800">💼 Inversión por club</h1>
@@ -46,6 +58,39 @@ body.incrustado header{display:none}
   <div id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
 </section>
 
+
+<section class="bg-white rounded-lg shadow-md p-4 border-2 border-green-700">
+  <h2 class="text-xl font-bold text-green-800">⚡ Cálculo rápido</h2>
+  <p class="text-sm text-gray-600 mb-3">Elige un club y cambia el modelo: el costo final y la diferencia se ven al instante. Todo lo de abajo se actualiza también.</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="space-y-3 text-sm">
+      <label class="block"><span class="font-bold text-gray-700">Club</span>
+        <select id="rClub" class="mt-1 w-full border border-gray-300 rounded px-2 py-1.5" onchange="elegirClub()"></select></label>
+      <div class="flex flex-wrap gap-3">
+        <label>Canchas de tenis <input type="number" id="rT" min="0" oninput="rapido()"></label>
+        <label>Canchas de pádel <input type="number" id="rP" min="0" oninput="rapido()"></label>
+      </div>
+      <table class="w-full"><tbody>
+        <tr><td class="font-bold">Por cancha de tenis</td><td><select id="rM_t" class="border border-gray-300 rounded px-1 py-1" onchange="cambiaSlot('t')"></select></td><td>× <input type="number" id="rN_t" min="0" onchange="cambiaSlot('t')" oninput="cambiaSlot('t')"></td></tr>
+        <tr><td class="font-bold">Por cancha de pádel</td><td><select id="rM_p" class="border border-gray-300 rounded px-1 py-1" onchange="cambiaSlot('p')"></select></td><td>× <input type="number" id="rN_p" min="0" oninput="cambiaSlot('p')"></td></tr>
+        <tr><td class="font-bold">Pantalla del club</td><td><select id="rM_c" class="border border-gray-300 rounded px-1 py-1" onchange="cambiaSlot('c')"></select></td><td>× <input type="number" id="rN_c" min="0" oninput="cambiaSlot('c')"></td></tr>
+      </tbody></table>
+    </div>
+    <div class="rounded-lg bg-green-50 p-4 flex flex-col justify-center">
+      <div class="text-sm text-gray-600">Costo final del club</div>
+      <div id="rTotal" class="text-4xl font-bold text-green-800 transition"></div>
+      <div id="rDelta" class="text-base font-bold mt-1 h-6"></div>
+      <div id="rDet" class="text-xs text-gray-600 mt-2"></div>
+    </div>
+  </div>
+  <div class="mt-4">
+    <div class="flex flex-wrap items-center gap-2 text-sm mb-2"><b class="text-gray-700">Comparar modelos para</b>
+      <select id="rCmp" class="border border-gray-300 rounded px-2 py-1" onchange="rapido()"><option value="t">las canchas de tenis</option><option value="p">las canchas de pádel</option><option value="c">la pantalla del club</option></select>
+      <span class="text-xs text-gray-500">(toca uno para usarlo)</span></div>
+    <div id="rComp" class="space-y-1"></div>
+  </div>
+</section>
+
 <section class="bg-white rounded-lg shadow-md p-4">
   <h2 class="text-xl font-bold text-green-800">1. Qué lleva cada club</h2>
   <p class="text-sm text-gray-600 mb-3">Escribe cuántos equipos de cada modelo van por cancha de tenis, por cancha de pádel y por club. El costo de cada modelo sale de los precios de las piezas (sección 3) y la inversión de todos los clubes se recalcula al momento.</p>
@@ -57,6 +102,7 @@ body.incrustado header{display:none}
       <tr class="font-bold"><td colspan="2">Costo por cancha y por club</td><td></td><td class="num" id="cT"></td><td class="num" id="cP"></td><td class="num" id="cC"></td></tr>
     </tfoot>
   </table></div>
+  <button onclick="salir()" class="mt-3 ml-2 text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">🔒 Salir</button>
   <button onclick="restablecer()" class="mt-3 text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">↺ Volver a los valores iniciales</button>
 </section>
 
@@ -73,14 +119,6 @@ body.incrustado header{display:none}
   </table></div>
   <p class="text-xs text-gray-500 mt-2">Toca un club para ver su desglose. Las canchas vienen del directorio de cada sitio.</p>
   <div id="desglose" class="mt-4"></div>
-  <div class="mt-4 border-t pt-4">
-    <h3 class="font-bold text-gray-800 mb-2">Club nuevo o a la medida</h3>
-    <div class="flex flex-wrap items-center gap-3 text-sm">
-      <label>Canchas de tenis <input type="number" id="xT" min="0" value="6" oninput="pintaMedida()"></label>
-      <label>Canchas de pádel <input type="number" id="xP" min="0" value="2" oninput="pintaMedida()"></label>
-      <span id="xR" class="font-bold text-green-800 text-base"></span>
-    </div>
-  </div>
 </section>
 
 <section class="bg-white rounded-lg shadow-md p-4">
@@ -106,37 +144,11 @@ body.incrustado header{display:none}
 const FECHA='25 de diciembre de 2026';
 const CLUBES={"mich": [{"c": "Morelia", "n": "Club Britania", "t": 14, "p": 2}, {"c": "Morelia", "n": "Club de Golf Tres Marías", "t": 14, "p": 10}, {"c": "Morelia", "n": "Club Campestre de Morelia", "t": 9, "p": 3}, {"c": "Morelia", "n": "Club Campestre Erandeni", "t": 9, "p": 1}, {"c": "Morelia", "n": "Country Club Las Huertas", "t": 7, "p": 0}, {"c": "Morelia", "n": "Club Altozano", "t": 6, "p": 2}, {"c": "Morelia", "n": "Club Deportivo Futurama", "t": 15, "p": 0}, {"c": "Morelia", "n": "Centro Deportivo Ejército de la Revolución", "t": 6, "p": 0}, {"c": "Morelia", "n": "Canchas de tenis Chapultepec Sur", "t": 3, "p": 0}, {"c": "Morelia", "n": "Centro deportivo Félix Ireta", "t": 2, "p": 0}, {"c": "Morelia", "n": "Instituto Valladolid Preparatoria", "t": 2, "p": 0}, {"c": "Morelia", "n": "Canchas Paseo de las Águilas", "t": 2, "p": 0}, {"c": "Morelia", "n": "CRUNVAQ (Centro Recreativo Universitario Vasco de Quiroga)", "t": 2, "p": 0}, {"c": "Morelia", "n": "Universidad La Salle Morelia", "t": 3, "p": 0}, {"c": "Uruapan", "n": "Unidad Deportiva Hermanos López Rayón", "t": 4, "p": 0}, {"c": "La Piedad", "n": "Club Raqueta Sol La Piedad", "t": 5, "p": 0}, {"c": "Lázaro Cárdenas", "n": "Canchas de tenis C.F.E.", "t": 2, "p": 0}, {"c": "Lázaro Cárdenas", "n": "Canchas de tenis Fidelac", "t": 2, "p": 0}, {"c": "Apatzingán", "n": "Unidad Deportiva Adolfo López Mateos", "t": 2, "p": 0}, {"c": "Morelia", "n": "Pádel Bros Club", "t": 0, "p": 8}, {"c": "Morelia", "n": "Topsport Padel Club", "t": 0, "p": 7}, {"c": "Morelia", "n": "Blue Padel Club", "t": 0, "p": 6}, {"c": "Morelia", "n": "Nostro Padel Club", "t": 0, "p": 6}, {"c": "Morelia", "n": "Ananda Padel House", "t": 0, "p": 4}, {"c": "Morelia", "n": "Americas Pádel Club", "t": 0, "p": 4}, {"c": "Morelia", "n": "Padel X Club", "t": 0, "p": 4}, {"c": "Morelia", "n": "Pádel Arcángeles", "t": 0, "p": 3}, {"c": "Morelia", "n": "Pádel Box Powered by Herso", "t": 0, "p": 3}, {"c": "Uruapan", "n": "Pro Pádel Uruapan", "t": 0, "p": 6}, {"c": "Uruapan", "n": "Pure Padel Uruapan", "t": 0, "p": 6}, {"c": "Uruapan", "n": "Industrial Padel Center", "t": 0, "p": 4}, {"c": "Uruapan", "n": "Padel Street", "t": 0, "p": 4}, {"c": "Uruapan", "n": "Blue Padel UPN", "t": 0, "p": 3}, {"c": "Uruapan", "n": "Match Point Padel", "t": 0, "p": 1}, {"c": "Pátzcuaro", "n": "Pure Padel Pátzcuaro", "t": 0, "p": 4}, {"c": "Zamora", "n": "Club Campestre de Zamora", "t": 8, "p": 0}, {"c": "Zamora", "n": "Club Deportivo La Hacienda", "t": 0, "p": 0}, {"c": "Zamora", "n": "Green Padel Sports Zamora", "t": 0, "p": 3}, {"c": "Zamora", "n": "Padel Club Zamora", "t": 0, "p": 1}, {"c": "Zamora", "n": "Super Padel Zamora", "t": 0, "p": 1}, {"c": "Jacona", "n": "Black Racket Club", "t": 0, "p": 6}, {"c": "Jacona", "n": "Pádel Club Jacona", "t": 0, "p": 5}, {"c": "Zacapu", "n": "Open Padel Zacapu", "t": 0, "p": 4}, {"c": "Zacapu", "n": "Central Padel Zacapu", "t": 0, "p": 0}, {"c": "Zacapu", "n": "Padel Voodoo Zacapu", "t": 0, "p": 0}, {"c": "La Piedad", "n": "Club Padel LP", "t": 0, "p": 5}, {"c": "Sahuayo", "n": "Club Padel 18", "t": 0, "p": 4}, {"c": "Lázaro Cárdenas", "n": "Camelinas Club Deportivo", "t": 0, "p": 8}, {"c": "Lázaro Cárdenas", "n": "Marea Padel Club", "t": 0, "p": 7}], "jal": [{"c": "Guadalajara", "n": "Club Atlas Chapalita", "t": 18, "p": 4}, {"c": "Guadalajara", "n": "Club Atlas Colomos", "t": 17, "p": 5}, {"c": "Guadalajara", "n": "Guadalajara Country Club", "t": 15, "p": 6}, {"c": "Guadalajara", "n": "Club Hacienda San Javier", "t": 12, "p": 5}, {"c": "Guadalajara", "n": "Club Privado MonteVerde", "t": 12, "p": 0}, {"c": "Guadalajara", "n": "Club Valle Real", "t": 11, "p": 5}, {"c": "Guadalajara", "n": "San Javier Club", "t": 10, "p": 6}, {"c": "Guadalajara", "n": "Club de Golf Santa Anita", "t": 10, "p": 3}, {"c": "Guadalajara", "n": "Club de la Colina", "t": 10, "p": 1}, {"c": "Guadalajara", "n": "Centro Panamericano de Tenis", "t": 10, "p": 0}, {"c": "Guadalajara", "n": "Club Deportivo Providencia", "t": 8, "p": 4}, {"c": "Guadalajara", "n": "Club Deportivo Los Pinos", "t": 8, "p": 0}, {"c": "Guadalajara", "n": "Las Cañadas Country Club", "t": 6, "p": 5}, {"c": "Guadalajara", "n": "Escuela Municipal de Tenis", "t": 6, "p": 4}, {"c": "Guadalajara", "n": "Club Deportivo Bancario", "t": 6, "p": 2}, {"c": "Guadalajara", "n": "Atlas Country Club", "t": 3, "p": 2}, {"c": "Guadalajara", "n": "Club Deportivo Hacienda Real", "t": 3, "p": 0}], "qro": [{"c": "Querétaro", "n": "Cima Diamante Sports Club", "t": 14, "p": 5}, {"c": "Querétaro", "n": "La Loma Centro Deportivo", "t": 12, "p": 4}, {"c": "Querétaro", "n": "Club de Raqueta Britania", "t": 12, "p": 0}, {"c": "Querétaro", "n": "Club Campestre de Querétaro", "t": 9, "p": 4}, {"c": "Querétaro", "n": "Club Casablanca Juriquilla", "t": 8, "p": 4}, {"c": "Querétaro", "n": "Club Campestre El Campanario", "t": 6, "p": 5}, {"c": "Querétaro", "n": "Regency Club Jurica", "t": 6, "p": 2}, {"c": "Querétaro", "n": "Centro de Raqueta Parque Querétaro 2000", "t": 5, "p": 0}]};
 const ESTADOS={mich:'Michoacán',jal:'Jalisco',qro:'Querétaro'};
-const PIEZAS0=[
- ['m832','Matriz WS2812B 8×32 (32×8 cm)',297,177.9],
- ['p1616','Panel WS2812B 16×16 (16×16 cm)',297,177.9],
- ['p5','Módulo HUB75 P5 64×32 (32×16 cm)',408.5,150.9],
- ['p4','Módulo HUB75 P4 80×40 (32×16 cm)',469,188.9],
- ['esp','ESP32 DevKit 38 pines',129,119.9],
- ['ctl','Controladora ESP32 para HUB75',1178,360.9],
- ['buf','Buffer 74AHCT125 (lote)',181,26.9],
- ['f10','Fuente 5 V 10 A (50 W)',217,229.9],
- ['f20','Fuente 5 V 20 A (100 W)',299,242.9],
- ['f40','Fuente 5 V 40 A (200 W)',426,266.9],
- ['a3l','Controlador Huidu HD-A3L',4355,1792.9],
- ['r712','Tarjeta receptora Huidu R712',null,311.9],
- ['plano','Cable plano HUB75 16 pines',70,null],
- ['jst','Conectores JST 3 pines (10 pares)',134,null],
- ['rudo','Cable uso rudo 3×18 con clavija, 1.5 m',111.8,null],
- ['iman','Tornillo imán M3 (pieza)',8,null],
- ['acr','Acrílico negro 3 mm (m²)',762.5,null],
- ['perfil','Perfil de aluminio 20×20 (metro)',166.5,null],
- ['herr','Herrajes de carcasa (juego)',150,null]];
-const MODELOS=[
- {id:'basico',n:'Básico',k:'Caja Poste Mini',m:[34,10,9],bom:{m832:1,esp:1,buf:1,f10:1,jst:1,rudo:1}},
- {id:'normal',n:'Normal',k:'Caja Poste Doble',m:[34,20.5,9],bom:{m832:2,esp:1,buf:1,f20:1,jst:1,rudo:1}},
- {id:'hub75',n:'HUB75',k:'Gabinete Poste Panorámico',m:[66,18,9],bom:{p5:2,ctl:1,f20:1,plano:2,iman:8,rudo:1}},
- {id:'graf1',n:'Gráfico 1',k:'Gabinete Tablero 4×3',m:[66,50,9],bom:{p1616:12,esp:1,buf:1,f40:1,jst:2,rudo:1}},
- {id:'graf2',n:'Gráfico 2',k:'Gabinete Tablero 4×4',m:[66,66,9],bom:{p1616:16,esp:1,buf:1,f40:2,jst:2,rudo:1}},
- {id:'h22',n:'HUB75 2×2',k:'Gabinete Tablero HUB75 2×2',m:[66,34,9],bom:{p4:4,ctl:1,f40:1,plano:4,iman:16,rudo:1}},
- {id:'h64',n:'HUB75 6×4',k:'Mueble Mural 6×4',m:[130,98,9],bom:{p4:24,a3l:1,r712:1,f40:3,plano:24,iman:96,rudo:1}}];
+let PIEZAS0=[],MODELOS=[];
+const CIFRADO={"salt": "SKUckkRKyn71cyZHijrFVg==", "iv": "kLypmCnkj1XN0z6B", "it": 250000, "ct": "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"};
 const CONF0={imp:35,merma:15,instal:0,q:{normal:{t:1,p:0,c:0},basico:{t:0,p:1,c:0},h64:{t:0,p:0,c:1}}};
 const CLAVE='inversion_marcadores_v1';
-let S=cargar(), estado=elegirEstado(), sel=null;
+let S=null, estado=elegirEstado(), sel=null, ultimo=null, rClubSel=null;
 
 function cargar(){
   const base={imp:CONF0.imp,merma:CONF0.merma,instal:CONF0.instal,q:{},pr:{}};
@@ -147,7 +159,7 @@ function cargar(){
   return base;
 }
 function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify(S))}catch(e){}}
-function restablecer(){try{localStorage.removeItem(CLAVE)}catch(e){};S=cargar();todo()}
+function restablecer(){try{localStorage.removeItem(CLAVE)}catch(e){};S=cargar();ultimo=null;todo();pintaSlots()}
 function elegirEstado(){
   const q=new URLSearchParams(location.search).get('estado');if(ESTADOS[q])return q;
   const h=location.hostname;if(h.includes('tenisjal'))return 'jal';if(h.includes('tenisqro'))return 'qro';return 'mich';
@@ -176,7 +188,7 @@ function pintaConfig(){
   const c=costos();
   $('config').innerHTML=MODELOS.map(m=>{const q=S.q[m.id];
     return `<tr class="border-t"><td class="font-bold">${m.n}</td><td class="text-gray-600">${m.k}<span class="text-xs text-gray-400"> · ${m.m.join(' × ')} cm</span></td><td class="num">${fmt(c[m.id])}</td>`+
-    ['t','p','c'].map(k=>`<td class="num"><input type="number" min="0" step="1" value="${q[k]}" oninput="S.q['${m.id}'].${k}=Math.max(0,+this.value||0);cambio()"></td>`).join('')+'</tr>';}).join('');
+    ['t','p','c'].map(k=>`<td class="num"><input type="number" min="0" step="1" value="${q[k]}" oninput="S.q['${m.id}'].${k}=Math.max(0,+this.value||0);cambio();pintaSlots()"></td>`).join('')+'</tr>';}).join('');
   $('instal').value=S.instal;
 }
 function pintaTotalesConfig(){const u=porUnidad();$('cT').textContent=fmt(u.t);$('cP').textContent=fmt(u.p);$('cC').textContent=fmt(u.c);
@@ -207,7 +219,6 @@ function tablaDesglose(club,titulo){const R=desgloseDe(club),t=R.reduce((a,r)=>a
   `</tbody><tfoot class="border-t-2 font-bold"><tr><td colspan="4">Inversión</td><td class="num text-green-800">${fmt(t)}</td></tr></tfoot></table></div>`;}
 function pintaDesglose(){const c=sel&&lista().find(x=>x.n===sel);
   $('desglose').innerHTML=c?tablaDesglose(c,`${esc(c.n)} · ${c.t} canchas de tenis${c.p?' y '+c.p+' de pádel':''}`):'';}
-function pintaMedida(){const club={t:Math.max(0,+$('xT').value||0),p:Math.max(0,+$('xP').value||0)};$('xR').textContent='Inversión: '+fmt0(inversion(club,porUnidad()).total);}
 function pintaPrecios(){
   $('imp').value=S.imp;$('merma').value=S.merma;
   $('precios').innerHTML=PIEZAS0.map(p=>{const [ml,ali]=S.pr[p[0]];const v=x=>x==null?'':x;
@@ -222,15 +233,61 @@ function pintaPreciosCalc(){document.querySelectorAll('#precios tr').forEach(tr=
     Object.entries(m.bom).map(([id,n])=>`<li class="flex justify-between"><span>${n} × ${esc(nom[id])}</span><span class="num">${fmt(n*precio(id))}</span></li>`).join('')+
     `<li class="flex justify-between border-t mt-1 pt-1"><span>Carcasa ${m.m.join('×')} cm (${k.acr.toFixed(2)} m² acrílico, ${k.per.toFixed(2)} m perfil, herrajes)</span><span class="num">${fmt(c.carc)}</span></li></ul></div>`;}).join('');}
 function ponPrecio(id,i,v){S.pr[id][i]=v===''?null:Math.max(0,+v);cambio(true);}
-function cambio(precios){guardar();pintaTotalesConfig();pintaClubes();pintaMedida();if(precios)pintaPreciosCalc();}
-function ponEstado(e){estado=e;sel=null;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));pintaCiudades();pintaClubes();}
-function todo(){pintaConfig();pintaTotalesConfig();pintaPrecios();ponEstado(estado);pintaMedida();}
+function cambio(precios){guardar();pintaTotalesConfig();pintaClubes();rapido();if(precios)pintaPreciosCalc();}
+function ponEstado(e){estado=e;sel=null;rClubSel=null;ultimo=null;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));pintaCiudades();llenaClubesRapido();pintaClubes();rapido();}
+function todo(){pintaConfig();pintaTotalesConfig();pintaPrecios();ponEstado(estado);}
 $('instal').oninput=e=>{S.instal=Math.max(0,+e.target.value||0);cambio(true)};
 $('imp').oninput=e=>{S.imp=Math.max(0,+e.target.value||0);cambio(true)};
 $('merma').oninput=e=>{S.merma=Math.max(0,+e.target.value||0);cambio(true)};
 $('fecha').textContent=FECHA;
 if(window.self!==window.top||new URLSearchParams(location.search).has('incrustado'))document.body.classList.add('incrustado');
-todo();
+// ---- Cálculo rápido ----
+function llenaClubesRapido(){const L=lista().slice().sort((a,b)=>(b.t+b.p)-(a.t+a.p));
+  $('rClub').innerHTML=L.map((x,i)=>`<option value="${i}">${esc(x.n)} · ${esc(x.c)} (${x.t} tenis${x.p?', '+x.p+' pádel':''})</option>`).join('')+'<option value="-1">— Club nuevo o a la medida —</option>';
+  $('rClub')._L=L;$('rClub').value=0;elegirClub(true);}
+function elegirClub(sinDelta){const L=$('rClub')._L||[],i=+$('rClub').value,c=L[i];
+  rClubSel=c||null;if(c){$('rT').value=c.t;$('rP').value=c.p;}else{$('rT').value=6;$('rP').value=2;}
+  if(sinDelta!==false)ultimo=null;rapido();}
+function opciones(k){const u=slot(k);return '<option value="">Ninguno</option>'+MODELOS.map(m=>`<option value="${m.id}">${m.n} · ${m.k}</option>`).join('')+(u==='mix'?'<option value="mix">Varios (ver tabla 1)</option>':'');}
+function slot(k){const v=MODELOS.filter(m=>S.q[m.id][k]>0);if(!v.length)return {id:'',n:0};if(v.length>1)return 'mix';return {id:v[0].id,n:S.q[v[0].id][k]};}
+function pintaSlots(){['t','p','c'].forEach(k=>{const u=slot(k),sel=$('rM_'+k);sel.innerHTML=opciones(k);
+  if(u==='mix'){sel.value='mix';$('rN_'+k).value='';$('rN_'+k).disabled=true;}else{sel.value=u.id;$('rN_'+k).value=u.n||(u.id?1:0);$('rN_'+k).disabled=!u.id;}});}
+function ponSlot(k,id,n){MODELOS.forEach(m=>S.q[m.id][k]=0);if(id)S.q[id][k]=Math.max(0,n);}
+function cambiaSlot(k){const id=$('rM_'+k).value;if(id==='mix')return;let n=+$('rN_'+k).value;if(id&&!n)n=1;
+  ponSlot(k,id,n);pintaConfig();pintaSlots();cambio();}
+function clubRapido(){return {t:Math.max(0,+$('rT').value||0),p:Math.max(0,+$('rP').value||0)};}
+function rapido(){if(!S||!$('rClub')._L)return;const club=clubRapido(),u=porUnidad(),r=inversion(club,u);
+  $('rTotal').textContent=fmt0(r.total);
+  const d=ultimo==null?0:r.total-ultimo;
+  if(ultimo!=null&&Math.abs(d)>=0.5){const pc=ultimo?d/ultimo*100:0;$('rDelta').innerHTML=`<span class="${d>0?'text-red-600':'text-green-700'}">${d>0?'▲ +':'▼ −'}${fmt0(Math.abs(d))} (${d>0?'+':'−'}${Math.abs(pc).toFixed(1)}%)</span> <span class="text-gray-500 font-normal text-sm">antes ${fmt0(ultimo)}</span>`;
+    const t=$('rTotal');t.style.transform='scale(1.08)';setTimeout(()=>t.style.transform='',250);}
+  if(ultimo==null)$('rDelta').innerHTML='';
+  ultimo=r.total;
+  const c=costos(),q=k=>MODELOS.filter(m=>S.q[m.id][k]>0).map(m=>`${S.q[m.id][k]} ${m.n}`).join(' + ')||'nada';
+  $('rDet').innerHTML=`${club.t} canchas de tenis × ${fmt(u.t)} (${q('t')})<br>${club.p} canchas de pádel × ${fmt(u.p)} (${q('p')})<br>Pantalla del club: ${fmt(u.c)} (${q('c')})<br><b>${r.eq} equipos</b>`;
+  // comparación
+  const k=$('rCmp').value,act=slot(k),n=act==='mix'||!act.n?1:act.n,orig=JSON.parse(JSON.stringify(S.q));
+  const alt=[{id:'',n:'Ninguno'}].concat(MODELOS.map(m=>({id:m.id,n:m.n+' · '+m.k}))).map(o=>{ponSlot(k,o.id,n);const v=inversion(club,porUnidad()).total;S.q=JSON.parse(JSON.stringify(orig));return Object.assign(o,{v})});
+  S.q=orig;const mx=Math.max(...alt.map(a=>a.v))||1;
+  $('rComp').innerHTML=alt.map(a=>{const es=act!=='mix'&&act.id===a.id,dd=a.v-r.total;
+    return `<button onclick="$('rM_${k}').value='${a.id}';cambiaSlot('${k}')" class="w-full text-left flex items-center gap-2 text-sm rounded px-2 py-1 ${es?'bg-green-100 ring-2 ring-green-700':'hover:bg-gray-50'}"><span class="w-48 shrink-0 truncate">${esc(a.n)}</span><span class="flex-1 h-4 bg-gray-100 rounded overflow-hidden"><span class="block h-4 ${es?'bg-green-700':'bg-green-400'}" style="width:${(a.v/mx*100).toFixed(1)}%"></span></span><span class="w-24 text-right num font-bold">${fmt0(a.v)}</span><span class="w-24 text-right num text-xs ${dd>0?'text-red-600':dd<0?'text-green-700':'text-gray-400'}">${es?'actual':(dd>0?'+':'−')+fmt0(Math.abs(dd))}</span></button>`;}).join('');
+}
+// ---- Acceso cifrado (PBKDF2 + AES-GCM) ----
+const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function abrir(usuario,clave){
+  const mat=await crypto.subtle.importKey('raw',new TextEncoder().encode(usuario.trim().toLowerCase()+'\n'+clave),'PBKDF2',false,['deriveKey']);
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(CIFRADO.salt),iterations:CIFRADO.it,hash:'SHA-256'},mat,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(CIFRADO.iv)},k,b64(CIFRADO.ct));
+  return JSON.parse(new TextDecoder().decode(pt));}
+function arrancar(d){PIEZAS0=d.PIEZAS0;MODELOS=d.MODELOS;S=cargar();$('acceso').style.display='none';todo();pintaSlots();}
+$('fAcceso').onsubmit=async e=>{e.preventDefault();$('aE').textContent='Abriendo…';
+  try{const u=$('aU').value,p=$('aP').value,d=await abrir(u,p);
+    try{(($('aR').checked)?localStorage:sessionStorage).setItem('inv_acceso',JSON.stringify([u,p]))}catch(x){}
+    $('aE').textContent='';arrancar(d);}catch(x){$('aE').textContent='Usuario o contraseña incorrectos.';$('aP').value='';}};
+function salir(){try{localStorage.removeItem('inv_acceso');sessionStorage.removeItem('inv_acceso')}catch(x){}location.reload();}
+(async()=>{let g=null;try{g=JSON.parse(sessionStorage.getItem('inv_acceso')||localStorage.getItem('inv_acceso')||'null')}catch(x){}
+  if(g)try{arrancar(await abrir(g[0],g[1]));return;}catch(x){salir();}
+  $('aU').focus();})();
 </script>
 </body>
 </html>
