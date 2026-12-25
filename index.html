@@ -178,6 +178,7 @@
         <button id="btn_Marcadores" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Marcadores')" title="Los marcadores de cada cancha en vivo, como se ven en el display, con sus botones virtuales">📺 Marcadores</button>
         <button id="btn_Paseo" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Paseo')" title="Recorrido virtual en 3D por las canchas de Michoacán">🎾 Paseo virtual</button>
         <button id="btn_Directorio" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Directorio')" title="Clubes con canchas de tenis y pádel en todo Michoacán">📍 Canchas de Michoacán</button>
+        <button id="btn_Inversion" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Inversion')" title="Cuánto cuesta equipar cada club con marcadores LED, según los precios de las piezas">💼 Inversión</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
         <button id="btn_Capturistas" class="solo-admin solo-nube tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Capturistas')">🔐 Capturistas <span id="badge_pend" class="bg-red-600 text-white text-xs font-bold rounded-full px-2" style="display:none"></span></button>
 <span id="tabs-cats" style="display:contents"></span>
@@ -255,6 +256,7 @@
     <div id="tab_Paseo" class="tab-content"></div>
     <!-- Pestaña Directorio: clubes con canchas de tenis y pádel en Michoacán -->
     <div id="tab_Directorio" class="tab-content"></div>
+    <div id="tab_Inversion" class="tab-content"><div class="bg-white rounded-lg shadow-md p-2"><div class="flex justify-between items-center px-2 pb-2"><b class="text-green-800">💼 Inversión por club · marcadores LED</b><a href="inversion.html" target="_blank" rel="noopener" class="text-sm font-bold text-green-700 hover:underline">Abrir en página completa ↗</a></div><iframe id="vista_inversion" title="Inversión por club" class="w-full rounded border border-gray-200" style="display:block;width:100%;height:88vh;min-height:600px"></iframe></div></div>
 
     <!-- Pestaña Capturistas (solo administradores, modo nube) -->
     <div id="tab_Capturistas" class="tab-content"></div>
@@ -1782,6 +1784,7 @@ function openTab(tabName) {
     if (tabName === 'Programacion') renderProg();
     if (tabName === 'Resultados') renderResultados();
     if (tabName === 'Hoy') renderHoy();
+    if (tabName === 'Inversion') { const f = document.getElementById('vista_inversion'); if (!f.src) f.src = 'inversion.html?estado=mich'; }
     if (tabName === 'Posiciones') renderPosiciones();
     if (tabName === 'Simulador') renderSimulador();
     if (tabName === 'Inicio') renderInicio();

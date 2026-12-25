@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Inversión por club · Marcadores LED</title>
+<meta name="theme-color" content="#15803d">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f3f4f6}
+input[type=number]{width:4.5rem;border:1px solid #d1d5db;border-radius:.3rem;padding:.15rem .3rem;text-align:right;background:#fff}
+input.precio{width:6.5rem}
+th{font-weight:700;text-align:left}
+td,th{padding:.35rem .5rem;vertical-align:middle}
+tr.fila:hover{background:#f0fdf4;cursor:pointer}
+tr.sel{background:#dcfce7!important}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tab{padding:.4rem .9rem;border-radius:.4rem;font-weight:700;font-size:.9rem;border:2px solid #d1d5db;background:#fff;color:#374151}
+.tab[aria-pressed=true]{border-color:#15803d;background:#15803d;color:#fff}
+body.incrustado header{display:none}
+</style>
+</head>
+<body class="min-h-screen">
+<header class="bg-white shadow-sm">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div><h1 class="text-2xl md:text-3xl font-bold text-green-800">💼 Inversión por club</h1>
+      <p class="text-sm text-gray-600">Cuánto cuesta equipar cada club con marcadores LED</p></div>
+    <nav class="flex flex-wrap gap-2 text-sm">
+      <a href="https://tenismich.com" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis Michoacán</a>
+      <a href="https://tenisjal.com" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis Jalisco</a>
+      <a href="https://tenisqro.com" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis Querétaro</a>
+    </nav>
+  </div>
+</header>
+<main class="max-w-6xl mx-auto px-4 py-4 space-y-4">
+
+<section class="bg-white rounded-lg shadow-md p-4">
+  <div class="flex flex-wrap items-center gap-2 mb-3">
+    <span class="font-bold text-gray-700 mr-1">Estado:</span>
+    <button class="tab" data-e="mich" onclick="ponEstado('mich')">Michoacán</button>
+    <button class="tab" data-e="jal" onclick="ponEstado('jal')">Jalisco</button>
+    <button class="tab" data-e="qro" onclick="ponEstado('qro')">Querétaro</button>
+  </div>
+  <div id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+</section>
+
+<section class="bg-white rounded-lg shadow-md p-4">
+  <h2 class="text-xl font-bold text-green-800">1. Qué lleva cada club</h2>
+  <p class="text-sm text-gray-600 mb-3">Escribe cuántos equipos de cada modelo van por cancha de tenis, por cancha de pádel y por club. El costo de cada modelo sale de los precios de las piezas (sección 3) y la inversión de todos los clubes se recalcula al momento.</p>
+  <div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead class="bg-gray-100"><tr><th>Modelo</th><th>Carcasa</th><th class="num">Costo por equipo</th><th class="num">Por cancha de tenis</th><th class="num">Por cancha de pádel</th><th class="num">Por club</th></tr></thead>
+    <tbody id="config"></tbody>
+    <tfoot class="border-t-2 border-gray-300">
+      <tr><td colspan="2">Instalación, cableado y mano de obra por equipo</td><td class="num"><input type="number" id="instal" min="0" step="50" class="precio"></td><td colspan="3" class="text-xs text-gray-500">Se suma a cada equipo instalado.</td></tr>
+      <tr class="font-bold"><td colspan="2">Costo por cancha y por club</td><td></td><td class="num" id="cT"></td><td class="num" id="cP"></td><td class="num" id="cC"></td></tr>
+    </tfoot>
+  </table></div>
+  <button onclick="restablecer()" class="mt-3 text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">↺ Volver a los valores iniciales</button>
+</section>
+
+<section class="bg-white rounded-lg shadow-md p-4">
+  <h2 class="text-xl font-bold text-green-800">2. Inversión por club</h2>
+  <div class="flex flex-wrap items-center gap-2 my-3">
+    <input id="buscar" type="search" placeholder="Buscar club…" class="border border-gray-300 rounded px-3 py-1.5 text-sm" oninput="pintaClubes()">
+    <select id="ciudad" class="border border-gray-300 rounded px-2 py-1.5 text-sm" onchange="pintaClubes()"></select>
+  </div>
+  <div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead class="bg-gray-100"><tr><th>Club</th><th>Ciudad</th><th class="num">Tenis</th><th class="num">Pádel</th><th class="num">Equipos</th><th class="num">Inversión</th></tr></thead>
+    <tbody id="clubes"></tbody>
+    <tfoot id="totales" class="border-t-2 border-gray-300 font-bold"></tfoot>
+  </table></div>
+  <p class="text-xs text-gray-500 mt-2">Toca un club para ver su desglose. Las canchas vienen del directorio de cada sitio.</p>
+  <div id="desglose" class="mt-4"></div>
+  <div class="mt-4 border-t pt-4">
+    <h3 class="font-bold text-gray-800 mb-2">Club nuevo o a la medida</h3>
+    <div class="flex flex-wrap items-center gap-3 text-sm">
+      <label>Canchas de tenis <input type="number" id="xT" min="0" value="6" oninput="pintaMedida()"></label>
+      <label>Canchas de pádel <input type="number" id="xP" min="0" value="2" oninput="pintaMedida()"></label>
+      <span id="xR" class="font-bold text-green-800 text-base"></span>
+    </div>
+  </div>
+</section>
+
+<section class="bg-white rounded-lg shadow-md p-4">
+  <details>
+    <summary class="text-xl font-bold text-green-800 cursor-pointer">3. Precios de las piezas y costo de cada modelo</summary>
+    <p class="text-sm text-gray-600 my-3">Precios en pesos consultados en Mercado Libre y AliExpress el <span id="fecha"></span>. A AliExpress se le suma el impuesto y se usa el precio más barato. Si cambias un precio, cambian los modelos y la inversión de todos los clubes. Los cambios se guardan en este navegador.</p>
+    <div class="flex flex-wrap gap-4 text-sm mb-3">
+      <label>Impuesto AliExpress <input type="number" id="imp" min="0" step="1"> %</label>
+      <label>Merma de material de carcasas <input type="number" id="merma" min="0" step="1"> %</label>
+    </div>
+    <div class="overflow-x-auto"><table class="w-full text-sm">
+      <thead class="bg-gray-100"><tr><th>Pieza</th><th class="num">Mercado Libre</th><th class="num">AliExpress</th><th class="num">AliExpress + impuesto</th><th class="num">Precio usado</th><th>Dónde</th></tr></thead>
+      <tbody id="precios"></tbody>
+    </table></div>
+    <h3 class="font-bold text-gray-800 mt-5 mb-2">Costo de cada modelo</h3>
+    <div id="modelos" class="grid md:grid-cols-2 gap-3"></div>
+  </details>
+</section>
+
+<p class="text-xs text-gray-500 mb-6">Costos de materiales; no incluyen envío, utilidad ni impuestos de venta. La cantidad de canchas de cada club es aproximada y viene de los directorios de tenismich.com, tenisjal.com y tenisqro.com.</p>
+</main>
+<script>
+const FECHA='25 de diciembre de 2026';
+const CLUBES={"mich": [{"c": "Morelia", "n": "Club Britania", "t": 14, "p": 2}, {"c": "Morelia", "n": "Club de Golf Tres Marías", "t": 14, "p": 10}, {"c": "Morelia", "n": "Club Campestre de Morelia", "t": 9, "p": 3}, {"c": "Morelia", "n": "Club Campestre Erandeni", "t": 9, "p": 1}, {"c": "Morelia", "n": "Country Club Las Huertas", "t": 7, "p": 0}, {"c": "Morelia", "n": "Club Altozano", "t": 6, "p": 2}, {"c": "Morelia", "n": "Club Deportivo Futurama", "t": 15, "p": 0}, {"c": "Morelia", "n": "Centro Deportivo Ejército de la Revolución", "t": 6, "p": 0}, {"c": "Morelia", "n": "Canchas de tenis Chapultepec Sur", "t": 3, "p": 0}, {"c": "Morelia", "n": "Centro deportivo Félix Ireta", "t": 2, "p": 0}, {"c": "Morelia", "n": "Instituto Valladolid Preparatoria", "t": 2, "p": 0}, {"c": "Morelia", "n": "Canchas Paseo de las Águilas", "t": 2, "p": 0}, {"c": "Morelia", "n": "CRUNVAQ (Centro Recreativo Universitario Vasco de Quiroga)", "t": 2, "p": 0}, {"c": "Morelia", "n": "Universidad La Salle Morelia", "t": 3, "p": 0}, {"c": "Uruapan", "n": "Unidad Deportiva Hermanos López Rayón", "t": 4, "p": 0}, {"c": "La Piedad", "n": "Club Raqueta Sol La Piedad", "t": 5, "p": 0}, {"c": "Lázaro Cárdenas", "n": "Canchas de tenis C.F.E.", "t": 2, "p": 0}, {"c": "Lázaro Cárdenas", "n": "Canchas de tenis Fidelac", "t": 2, "p": 0}, {"c": "Apatzingán", "n": "Unidad Deportiva Adolfo López Mateos", "t": 2, "p": 0}, {"c": "Morelia", "n": "Pádel Bros Club", "t": 0, "p": 8}, {"c": "Morelia", "n": "Topsport Padel Club", "t": 0, "p": 7}, {"c": "Morelia", "n": "Blue Padel Club", "t": 0, "p": 6}, {"c": "Morelia", "n": "Nostro Padel Club", "t": 0, "p": 6}, {"c": "Morelia", "n": "Ananda Padel House", "t": 0, "p": 4}, {"c": "Morelia", "n": "Americas Pádel Club", "t": 0, "p": 4}, {"c": "Morelia", "n": "Padel X Club", "t": 0, "p": 4}, {"c": "Morelia", "n": "Pádel Arcángeles", "t": 0, "p": 3}, {"c": "Morelia", "n": "Pádel Box Powered by Herso", "t": 0, "p": 3}, {"c": "Uruapan", "n": "Pro Pádel Uruapan", "t": 0, "p": 6}, {"c": "Uruapan", "n": "Pure Padel Uruapan", "t": 0, "p": 6}, {"c": "Uruapan", "n": "Industrial Padel Center", "t": 0, "p": 4}, {"c": "Uruapan", "n": "Padel Street", "t": 0, "p": 4}, {"c": "Uruapan", "n": "Blue Padel UPN", "t": 0, "p": 3}, {"c": "Uruapan", "n": "Match Point Padel", "t": 0, "p": 1}, {"c": "Pátzcuaro", "n": "Pure Padel Pátzcuaro", "t": 0, "p": 4}, {"c": "Zamora", "n": "Club Campestre de Zamora", "t": 8, "p": 0}, {"c": "Zamora", "n": "Club Deportivo La Hacienda", "t": 0, "p": 0}, {"c": "Zamora", "n": "Green Padel Sports Zamora", "t": 0, "p": 3}, {"c": "Zamora", "n": "Padel Club Zamora", "t": 0, "p": 1}, {"c": "Zamora", "n": "Super Padel Zamora", "t": 0, "p": 1}, {"c": "Jacona", "n": "Black Racket Club", "t": 0, "p": 6}, {"c": "Jacona", "n": "Pádel Club Jacona", "t": 0, "p": 5}, {"c": "Zacapu", "n": "Open Padel Zacapu", "t": 0, "p": 4}, {"c": "Zacapu", "n": "Central Padel Zacapu", "t": 0, "p": 0}, {"c": "Zacapu", "n": "Padel Voodoo Zacapu", "t": 0, "p": 0}, {"c": "La Piedad", "n": "Club Padel LP", "t": 0, "p": 5}, {"c": "Sahuayo", "n": "Club Padel 18", "t": 0, "p": 4}, {"c": "Lázaro Cárdenas", "n": "Camelinas Club Deportivo", "t": 0, "p": 8}, {"c": "Lázaro Cárdenas", "n": "Marea Padel Club", "t": 0, "p": 7}], "jal": [{"c": "Guadalajara", "n": "Club Atlas Chapalita", "t": 18, "p": 4}, {"c": "Guadalajara", "n": "Club Atlas Colomos", "t": 17, "p": 5}, {"c": "Guadalajara", "n": "Guadalajara Country Club", "t": 15, "p": 6}, {"c": "Guadalajara", "n": "Club Hacienda San Javier", "t": 12, "p": 5}, {"c": "Guadalajara", "n": "Club Privado MonteVerde", "t": 12, "p": 0}, {"c": "Guadalajara", "n": "Club Valle Real", "t": 11, "p": 5}, {"c": "Guadalajara", "n": "San Javier Club", "t": 10, "p": 6}, {"c": "Guadalajara", "n": "Club de Golf Santa Anita", "t": 10, "p": 3}, {"c": "Guadalajara", "n": "Club de la Colina", "t": 10, "p": 1}, {"c": "Guadalajara", "n": "Centro Panamericano de Tenis", "t": 10, "p": 0}, {"c": "Guadalajara", "n": "Club Deportivo Providencia", "t": 8, "p": 4}, {"c": "Guadalajara", "n": "Club Deportivo Los Pinos", "t": 8, "p": 0}, {"c": "Guadalajara", "n": "Las Cañadas Country Club", "t": 6, "p": 5}, {"c": "Guadalajara", "n": "Escuela Municipal de Tenis", "t": 6, "p": 4}, {"c": "Guadalajara", "n": "Club Deportivo Bancario", "t": 6, "p": 2}, {"c": "Guadalajara", "n": "Atlas Country Club", "t": 3, "p": 2}, {"c": "Guadalajara", "n": "Club Deportivo Hacienda Real", "t": 3, "p": 0}], "qro": [{"c": "Querétaro", "n": "Cima Diamante Sports Club", "t": 14, "p": 5}, {"c": "Querétaro", "n": "La Loma Centro Deportivo", "t": 12, "p": 4}, {"c": "Querétaro", "n": "Club de Raqueta Britania", "t": 12, "p": 0}, {"c": "Querétaro", "n": "Club Campestre de Querétaro", "t": 9, "p": 4}, {"c": "Querétaro", "n": "Club Casablanca Juriquilla", "t": 8, "p": 4}, {"c": "Querétaro", "n": "Club Campestre El Campanario", "t": 6, "p": 5}, {"c": "Querétaro", "n": "Regency Club Jurica", "t": 6, "p": 2}, {"c": "Querétaro", "n": "Centro de Raqueta Parque Querétaro 2000", "t": 5, "p": 0}]};
+const ESTADOS={mich:'Michoacán',jal:'Jalisco',qro:'Querétaro'};
+const PIEZAS0=[
+ ['m832','Matriz WS2812B 8×32 (32×8 cm)',297,177.9],
+ ['p1616','Panel WS2812B 16×16 (16×16 cm)',297,177.9],
+ ['p5','Módulo HUB75 P5 64×32 (32×16 cm)',408.5,150.9],
+ ['p4','Módulo HUB75 P4 80×40 (32×16 cm)',469,188.9],
+ ['esp','ESP32 DevKit 38 pines',129,119.9],
+ ['ctl','Controladora ESP32 para HUB75',1178,360.9],
+ ['buf','Buffer 74AHCT125 (lote)',181,26.9],
+ ['f10','Fuente 5 V 10 A (50 W)',217,229.9],
+ ['f20','Fuente 5 V 20 A (100 W)',299,242.9],
+ ['f40','Fuente 5 V 40 A (200 W)',426,266.9],
+ ['a3l','Controlador Huidu HD-A3L',4355,1792.9],
+ ['r712','Tarjeta receptora Huidu R712',null,311.9],
+ ['plano','Cable plano HUB75 16 pines',70,null],
+ ['jst','Conectores JST 3 pines (10 pares)',134,null],
+ ['rudo','Cable uso rudo 3×18 con clavija, 1.5 m',111.8,null],
+ ['iman','Tornillo imán M3 (pieza)',8,null],
+ ['acr','Acrílico negro 3 mm (m²)',762.5,null],
+ ['perfil','Perfil de aluminio 20×20 (metro)',166.5,null],
+ ['herr','Herrajes de carcasa (juego)',150,null]];
+const MODELOS=[
+ {id:'basico',n:'Básico',k:'Caja Poste Mini',m:[34,10,9],bom:{m832:1,esp:1,buf:1,f10:1,jst:1,rudo:1}},
+ {id:'normal',n:'Normal',k:'Caja Poste Doble',m:[34,20.5,9],bom:{m832:2,esp:1,buf:1,f20:1,jst:1,rudo:1}},
+ {id:'hub75',n:'HUB75',k:'Gabinete Poste Panorámico',m:[66,18,9],bom:{p5:2,ctl:1,f20:1,plano:2,iman:8,rudo:1}},
+ {id:'graf1',n:'Gráfico 1',k:'Gabinete Tablero 4×3',m:[66,50,9],bom:{p1616:12,esp:1,buf:1,f40:1,jst:2,rudo:1}},
+ {id:'graf2',n:'Gráfico 2',k:'Gabinete Tablero 4×4',m:[66,66,9],bom:{p1616:16,esp:1,buf:1,f40:2,jst:2,rudo:1}},
+ {id:'h22',n:'HUB75 2×2',k:'Gabinete Tablero HUB75 2×2',m:[66,34,9],bom:{p4:4,ctl:1,f40:1,plano:4,iman:16,rudo:1}},
+ {id:'h64',n:'HUB75 6×4',k:'Mueble Mural 6×4',m:[130,98,9],bom:{p4:24,a3l:1,r712:1,f40:3,plano:24,iman:96,rudo:1}}];
+const CONF0={imp:35,merma:15,instal:0,q:{normal:{t:1,p:0,c:0},basico:{t:0,p:1,c:0},h64:{t:0,p:0,c:1}}};
+const CLAVE='inversion_marcadores_v1';
+let S=cargar(), estado=elegirEstado(), sel=null;
+
+function cargar(){
+  const base={imp:CONF0.imp,merma:CONF0.merma,instal:CONF0.instal,q:{},pr:{}};
+  MODELOS.forEach(m=>base.q[m.id]=Object.assign({t:0,p:0,c:0},CONF0.q[m.id]||{}));
+  PIEZAS0.forEach(p=>base.pr[p[0]]=[p[2],p[3]]);
+  try{const g=JSON.parse(localStorage.getItem(CLAVE)||'null');if(g){Object.assign(base,{imp:g.imp??base.imp,merma:g.merma??base.merma,instal:g.instal??base.instal});
+    for(const k in base.q)if(g.q&&g.q[k])Object.assign(base.q[k],g.q[k]);for(const k in base.pr)if(g.pr&&g.pr[k])base.pr[k]=g.pr[k];}}catch(e){}
+  return base;
+}
+function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify(S))}catch(e){}}
+function restablecer(){try{localStorage.removeItem(CLAVE)}catch(e){};S=cargar();todo()}
+function elegirEstado(){
+  const q=new URLSearchParams(location.search).get('estado');if(ESTADOS[q])return q;
+  const h=location.hostname;if(h.includes('tenisjal'))return 'jal';if(h.includes('tenisqro'))return 'qro';return 'mich';
+}
+const $=id=>document.getElementById(id);
+const fmt=n=>'$'+(Math.round(n*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt0=n=>'$'+Math.round(n).toLocaleString('es-MX');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// Precio usado de una pieza: el más barato entre Mercado Libre y AliExpress + impuesto
+function precio(id){const [ml,ali]=S.pr[id];const a=ali==null||ali===''?null:ali*(1+S.imp/100);
+  const op=[ml,a].filter(x=>x!=null&&x!==''&&!isNaN(x));return op.length?Math.min(...op):0;}
+function donde(id){const [ml,ali]=S.pr[id];const a=ali==null||ali===''?null:ali*(1+S.imp/100);
+  if(ml==null||ml==='')return a==null?'—':'AliExpress';if(a==null)return 'Mercado Libre';return a<ml?'AliExpress':'Mercado Libre';}
+function carcasa(m){const [w,h,d]=m.m,f=1+S.merma/100;
+  const acr=(2*w*h+2*(w+h)*d)/10000*f, per=(4*(w+h)+4*d)/100*f;
+  return {acr,per,total:acr*precio('acr')+per*precio('perfil')+precio('herr')};}
+function costoModelo(m){let e=0;for(const k in m.bom)e+=m.bom[k]*precio(k);const c=carcasa(m);return {elec:e,carc:c.total,total:e+c.total};}
+function costos(){const r={};MODELOS.forEach(m=>r[m.id]=costoModelo(m).total+(+S.instal||0));return r;}
+function porUnidad(){const c=costos();let t=0,p=0,cl=0,nt=0,np=0,nc=0;
+  MODELOS.forEach(m=>{const q=S.q[m.id];t+=q.t*c[m.id];p+=q.p*c[m.id];cl+=q.c*c[m.id];nt+=q.t;np+=q.p;nc+=q.c;});
+  return {t,p,c:cl,nt,np,nc};}
+function inversion(club,u){return {eq:club.t*u.nt+club.p*u.np+u.nc,total:club.t*u.t+club.p*u.p+u.c};}
+
+function pintaConfig(){
+  const c=costos();
+  $('config').innerHTML=MODELOS.map(m=>{const q=S.q[m.id];
+    return `<tr class="border-t"><td class="font-bold">${m.n}</td><td class="text-gray-600">${m.k}<span class="text-xs text-gray-400"> · ${m.m.join(' × ')} cm</span></td><td class="num">${fmt(c[m.id])}</td>`+
+    ['t','p','c'].map(k=>`<td class="num"><input type="number" min="0" step="1" value="${q[k]}" oninput="S.q['${m.id}'].${k}=Math.max(0,+this.value||0);cambio()"></td>`).join('')+'</tr>';}).join('');
+  $('instal').value=S.instal;
+}
+function pintaTotalesConfig(){const u=porUnidad();$('cT').textContent=fmt(u.t);$('cP').textContent=fmt(u.p);$('cC').textContent=fmt(u.c);
+  const c=costos();document.querySelectorAll('#config tr').forEach((tr,i)=>tr.children[2].textContent=fmt(c[MODELOS[i].id]));}
+function lista(){return CLUBES[estado]||[];}
+function pintaCiudades(){const cs=[...new Set(lista().map(x=>x.c))];
+  $('ciudad').innerHTML='<option value="">Todas las ciudades</option>'+cs.map(c=>`<option>${esc(c)}</option>`).join('');$('ciudad').style.display=cs.length>1?'':'none';}
+function filtrados(){const b=$('buscar').value.trim().toLowerCase(),c=$('ciudad').value;
+  return lista().filter(x=>(!c||x.c===c)&&(!b||(x.n+' '+x.c).toLowerCase().includes(b)));}
+function pintaClubes(){
+  const u=porUnidad(),L=filtrados().map(x=>Object.assign({},x,inversion(x,u))).sort((a,b)=>b.total-a.total);
+  $('clubes').innerHTML=L.map(x=>`<tr class="fila border-t ${sel===x.n?'sel':''}" onclick="ver(${JSON.stringify(x.n).replace(/"/g,'&quot;')})"><td class="font-bold text-green-900">${esc(x.n)}</td><td class="text-gray-600">${esc(x.c)}</td><td class="num">${x.t}</td><td class="num">${x.p}</td><td class="num">${x.eq}</td><td class="num font-bold">${fmt0(x.total)}</td></tr>`).join('')||'<tr><td colspan="6" class="text-gray-500 py-3">Ningún club coincide.</td></tr>';
+  const s=k=>L.reduce((a,x)=>a+x[k],0);
+  $('totales').innerHTML=`<tr><td>Total (${L.length} clubes)</td><td></td><td class="num">${s('t')}</td><td class="num">${s('p')}</td><td class="num">${s('eq')}</td><td class="num text-green-800">${fmt0(s('total'))}</td></tr>`;
+  const T=lista().map(x=>Object.assign({},x,inversion(x,u))),tot=T.reduce((a,x)=>a+x.total,0);
+  const k=(t,v,n)=>`<div class="rounded-lg border border-gray-200 p-3"><div class="text-xs text-gray-500">${t}</div><div class="text-xl font-bold text-green-800">${v}</div>${n?`<div class="text-xs text-gray-500">${n}</div>`:''}</div>`;
+  $('kpis').innerHTML=k('Inversión total en '+ESTADOS[estado],fmt0(tot),T.length+' clubes')+
+    k('Promedio por club',fmt0(T.length?tot/T.length:0))+
+    k('Canchas',T.reduce((a,x)=>a+x.t,0)+' tenis · '+T.reduce((a,x)=>a+x.p,0)+' pádel')+
+    k('Equipos a instalar',T.reduce((a,x)=>a+x.eq,0).toLocaleString('es-MX'));
+  pintaDesglose();
+}
+function ver(n){sel=sel===n?null:n;pintaClubes();if(sel)$('desglose').scrollIntoView({behavior:'smooth',block:'nearest'});}
+function desgloseDe(club){const c=costos();return MODELOS.map(m=>{const q=S.q[m.id],n=club.t*q.t+club.p*q.p+q.c;return {m,n,u:c[m.id],s:n*c[m.id]}}).filter(r=>r.n>0);}
+function tablaDesglose(club,titulo){const R=desgloseDe(club),t=R.reduce((a,r)=>a+r.s,0);
+  return `<div class="rounded-lg border-2 border-green-700 p-3"><h3 class="font-bold text-green-900 mb-2">${titulo}</h3><table class="w-full text-sm"><thead class="bg-gray-100"><tr><th>Modelo</th><th>Carcasa</th><th class="num">Cantidad</th><th class="num">Costo por equipo</th><th class="num">Subtotal</th></tr></thead><tbody>`+
+  R.map(r=>`<tr class="border-t"><td class="font-bold">${r.m.n}</td><td class="text-gray-600">${r.m.k}</td><td class="num">${r.n}</td><td class="num">${fmt(r.u)}</td><td class="num">${fmt(r.s)}</td></tr>`).join('')+
+  `</tbody><tfoot class="border-t-2 font-bold"><tr><td colspan="4">Inversión</td><td class="num text-green-800">${fmt(t)}</td></tr></tfoot></table></div>`;}
+function pintaDesglose(){const c=sel&&lista().find(x=>x.n===sel);
+  $('desglose').innerHTML=c?tablaDesglose(c,`${esc(c.n)} · ${c.t} canchas de tenis${c.p?' y '+c.p+' de pádel':''}`):'';}
+function pintaMedida(){const club={t:Math.max(0,+$('xT').value||0),p:Math.max(0,+$('xP').value||0)};$('xR').textContent='Inversión: '+fmt0(inversion(club,porUnidad()).total);}
+function pintaPrecios(){
+  $('imp').value=S.imp;$('merma').value=S.merma;
+  $('precios').innerHTML=PIEZAS0.map(p=>{const [ml,ali]=S.pr[p[0]];const v=x=>x==null?'':x;
+    return `<tr class="border-t" data-id="${p[0]}"><td>${esc(p[1])}</td><td class="num"><input class="precio" type="number" min="0" step="0.01" value="${v(ml)}" oninput="ponPrecio('${p[0]}',0,this.value)"></td><td class="num"><input class="precio" type="number" min="0" step="0.01" value="${v(ali)}" oninput="ponPrecio('${p[0]}',1,this.value)"></td><td class="num ai"></td><td class="num pu font-bold"></td><td class="dn text-gray-600"></td></tr>`;}).join('');
+  pintaPreciosCalc();
+}
+function pintaPreciosCalc(){document.querySelectorAll('#precios tr').forEach(tr=>{const id=tr.dataset.id,ali=S.pr[id][1];
+  tr.querySelector('.ai').textContent=ali==null?'—':fmt(ali*(1+S.imp/100));tr.querySelector('.pu').textContent=fmt(precio(id));tr.querySelector('.dn').textContent=donde(id);});
+  const nom=Object.fromEntries(PIEZAS0.map(p=>[p[0],p[1]]));
+  $('modelos').innerHTML=MODELOS.map(m=>{const c=costoModelo(m),k=carcasa(m);
+    return `<div class="rounded-lg border border-gray-200 p-3 text-sm"><div class="flex justify-between font-bold"><span>${m.n} · ${m.k}</span><span class="text-green-800">${fmt(c.total)}</span></div><ul class="mt-1 text-gray-700">`+
+    Object.entries(m.bom).map(([id,n])=>`<li class="flex justify-between"><span>${n} × ${esc(nom[id])}</span><span class="num">${fmt(n*precio(id))}</span></li>`).join('')+
+    `<li class="flex justify-between border-t mt-1 pt-1"><span>Carcasa ${m.m.join('×')} cm (${k.acr.toFixed(2)} m² acrílico, ${k.per.toFixed(2)} m perfil, herrajes)</span><span class="num">${fmt(c.carc)}</span></li></ul></div>`;}).join('');}
+function ponPrecio(id,i,v){S.pr[id][i]=v===''?null:Math.max(0,+v);cambio(true);}
+function cambio(precios){guardar();pintaTotalesConfig();pintaClubes();pintaMedida();if(precios)pintaPreciosCalc();}
+function ponEstado(e){estado=e;sel=null;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));pintaCiudades();pintaClubes();}
+function todo(){pintaConfig();pintaTotalesConfig();pintaPrecios();ponEstado(estado);pintaMedida();}
+$('instal').oninput=e=>{S.instal=Math.max(0,+e.target.value||0);cambio(true)};
+$('imp').oninput=e=>{S.imp=Math.max(0,+e.target.value||0);cambio(true)};
+$('merma').oninput=e=>{S.merma=Math.max(0,+e.target.value||0);cambio(true)};
+$('fecha').textContent=FECHA;
+if(window.self!==window.top||new URLSearchParams(location.search).has('incrustado'))document.body.classList.add('incrustado');
+todo();
+</script>
+</body>
+</html>
