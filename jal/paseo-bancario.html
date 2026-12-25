@@ -365,10 +365,11 @@ const draw=()=>{if(top()){const I=mode==='iso',a=$('stage').clientWidth/$('stage
   const r=400,e=Math.atan(Math.SQRT1_2);if(I){iso.up.set(0,1,0);iso.position.set(cx-Math.sin(az)*Math.cos(e)*r,Math.sin(e)*r,cz+Math.cos(az)*Math.cos(e)*r)}else{iso.up.set(0,0,-1);iso.position.set(cx,r,cz)}iso.lookAt(cx,0,cz);const p=at(s);man.position.set(p[0],0,p[1]);const q=Math.max(.75,SCL)/Math.max(1,zoom*.8);tags.forEach(t=>t.scale.set(32*q,6*q,1));man.scale.setScalar(Math.max(.7,SCL))}else look();
  ren.render(sc,top()?iso:eye);ren.shadowMap.autoUpdate=false;dirty=false};
 let last=performance.now();const loop=t=>{const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;step(dt);if(dirty)draw();requestAnimationFrame(loop)};
-const ro=new ResizeObserver(size);ro.observe($('stage'));size();setMode('iso');requestAnimationFrame(loop);
+window.PASEO={C,MD,setModel,setPlay,stops,nearStop,get mode(){return mode},get s(){return s},get playing(){return playing},get hold(){return hold},set hold(v){hold=v},get pos(){return pos}};const ro=new ResizeObserver(size);ro.observe($('stage'));size();setMode('iso');requestAnimationFrame(loop);
 };
 try{if(!window.THREE)throw 0;start()}catch(e){console.error(e);$('msg').hidden=false;$('msg').textContent='Este navegador no pudo abrir el modelo 3D. La tabla de metros sigue disponible abajo.'}
 }
 </script>
+<script src="cotizador.js"></script>
 </body>
 </html>

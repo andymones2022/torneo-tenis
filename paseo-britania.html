@@ -456,7 +456,7 @@ const draw=()=>{if(mode==='iso'){const a=$('stage').clientWidth/$('stage').clien
   const r=300,e=Math.atan(Math.SQRT1_2);iso.position.set(cx-Math.sin(az)*Math.cos(e)*r,Math.sin(e)*r,cz+Math.cos(az)*Math.cos(e)*r);iso.lookAt(cx,0,cz);const p=at(s);man.position.set(p[0],0,p[1]);tags.forEach(t=>t.scale.set(32/Math.max(1,zoom*.8),6/Math.max(1,zoom*.8),1))}else look();
  ren.render(sc,mode==='iso'?iso:eye);ren.shadowMap.autoUpdate=false;dirty=false};
 let last=performance.now();const loop=t=>{const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;step(dt);if(dirty)draw();requestAnimationFrame(loop)};
-const ro=new ResizeObserver(size);ro.observe($('stage'));size();setMode('iso');requestAnimationFrame(loop);
+window.PASEO={C,MD,setModel,setPlay,stops,nearStop,get mode(){return mode},get s(){return s},get playing(){return playing},get hold(){return hold},set hold(v){hold=v},get pos(){return pos}};const ro=new ResizeObserver(size);ro.observe($('stage'));size();setMode('iso');requestAnimationFrame(loop);
 /* Un marcador cambió: se vuelve a dibujar sólo esa cancha, con el modelo que tenga elegido */
 refrescar=n=>{setBoard(C[n-1]);mk='';hud();dirty=true};
 };
@@ -484,5 +484,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();
 try{if(!window.THREE)throw 0;start()}catch(e){console.error(e);$('msg').hidden=false;$('msg').textContent='Este navegador no pudo abrir el modelo 3D. La tabla de metros sigue disponible abajo.'}
 }
 </script>
+<script src="cotizador.js"></script>
 </body>
 </html>
