@@ -74,8 +74,8 @@ function login(){if(document.getElementById('cz-log'))return;const l=document.cr
   st.appendChild(l);document.getElementById('cz-x').onclick=e=>{e.preventDefault();l.remove()};
   l.querySelector('form').onsubmit=async e=>{e.preventDefault();const u=document.getElementById('cz-u').value,p=document.getElementById('cz-p').value;
     try{await iniciar(u,p);try{(document.getElementById('cz-r').checked?localStorage:sessionStorage).setItem('inv_acceso',JSON.stringify([u,p]))}catch(x){}l.remove();bt.remove()}catch(x){document.getElementById('cz-e').textContent='Usuario o contraseña incorrectos.'}}}
-const bt=document.createElement('button');bt.id='cz-bt';bt.title='Cotizar marcadores (administración)';bt.textContent='💼';
-bt.style.cssText='position:absolute;z-index:19;left:12px;bottom:12px;width:34px;height:34px;border:0;border-radius:50%;background:#fffc;box-shadow:0 2px 8px #0003;cursor:pointer;font-size:16px;opacity:.75';
+const bt=document.createElement('button');bt.id='cz-bt';bt.title='Cotizar marcadores (administración)';bt.textContent='💼 Cotizar marcadores';
+bt.style.cssText='position:absolute;z-index:19;left:12px;bottom:12px;padding:8px 12px;border:0;border-radius:999px;background:#15803d;color:#fff;font:700 13px \'Segoe UI\',Arial,sans-serif;box-shadow:0 2px 8px #0004;cursor:pointer';
 bt.onclick=login;
 if(g)iniciar(g[0],g[1]).catch(()=>{st.appendChild(bt)});
 else{st.appendChild(bt);if(/[?&]cotizar\b/.test(location.search))login();}

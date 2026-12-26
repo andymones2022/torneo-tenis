@@ -40,7 +40,7 @@ const CLUBES=[{"id": "chapalita", "n": "Club Atlas Chapalita", "t": 18, "p": 4},
 let sel='';
 function ver(id,empuja){
   const c=CLUBES.find(x=>x.id===id)||CLUBES[0];if(c.id===sel)return;sel=c.id;
-  const url='paseo-'+c.id+'.html';
+  const url='paseo-'+c.id+'.html?v=20261226';
   document.getElementById('clubes').innerHTML=CLUBES.map(x=>`<button onclick="ver('${x.id}',1)" aria-pressed="${x.id===c.id}" class="text-left rounded-lg border-2 px-3 py-2 ${x.id===c.id?'border-green-700 bg-green-50':'border-gray-300 bg-white hover:border-green-500'}"><b class="block text-sm text-green-900">${x.n}</b><span class="block text-xs text-gray-600">${x.t} de tenis${x.p?' · '+x.p+' de pádel':''}</span></button>`).join('');
   document.getElementById('vista').src=url;document.getElementById('vista').title='Paseo virtual por las canchas de '+c.n;
   document.getElementById('completa').href=url;document.title=c.n+' · Tenis Jalisco';
