@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d1014">
+<title>Marcador por voz</title>
+<style>
+:root{--bg:#0d1014;--pn:#161b22;--ln:#2b3541;--ink:#eef2f6;--mut:#98a4b1;--acc:#ffb020;--ok:#2fd16b;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h1{font-size:19px;margin:0}
+button,select,input{font:inherit;color:inherit;min-height:46px;border-radius:10px;border:1px solid #3a4654;background:#222a34;padding:8px 12px}
+input,select{background:#0f1318;width:100%}
+button{cursor:pointer}button:disabled{opacity:.4}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.vivo{font-size:13px;color:var(--mut)}.vivo.on{color:var(--ok)}
+.tab{background:var(--pn);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.jug{display:grid;grid-template-columns:44px 1fr auto 104px;align-items:center;gap:8px;padding:8px 12px 8px 6px}
+.jug+.jug{border-top:1px solid var(--ln)}
+.saq{background:none;border:0;padding:0;width:44px;height:44px;display:grid;place-items:center}
+.saq i{width:16px;height:16px;border-radius:50%;border:2px solid #56626f}
+.saq.on i{background:#d8f03a;border-color:#d8f03a}
+.nom{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jgs{color:var(--mut);font-variant-numeric:tabular-nums;font-size:20px;letter-spacing:.2em}
+.pts{font:700 54px/1.1 ui-monospace,Consolas,monospace;text-align:right;color:var(--acc)}
+.pie{border-top:1px solid var(--ln);padding:8px 12px;font-size:14px;color:var(--mut)}
+.pie.ok{color:var(--ok)}.pie.mal{color:var(--bad)}.pie.esp{color:var(--acc)}
+#mic{min-height:84px;font-size:21px;font-weight:700;background:#17452a;border-color:#2b7a4a}
+#mic.on{background:#6b1f1f;border-color:#b84141}
+.oido{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:12px;min-height:92px}
+.oido small{color:var(--mut)}.oido p{margin:2px 0 0;font-size:21px;font-weight:600;overflow-wrap:anywhere}
+.oido p+p{font-size:15px;font-weight:400;color:var(--mut)}
+#conf{background:#33270c;border:1px solid #80601a;border-radius:14px;padding:12px}
+#conf p{margin:0 0 10px;font-weight:600}
+.fila{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+details{border:1px solid var(--ln);border-radius:14px;padding:4px 14px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+details p,details li{font-size:15px}details ul{padding-left:20px;margin:0 0 12px}
+label.chk{display:flex;gap:10px;align-items:center;min-height:44px}label.chk input{width:22px;height:22px;min-height:0;flex:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<div class="cab"><h1>Marcador por voz</h1><span class="vivo" id="vivo">conectando…</span></div>
+<select id="cancha" aria-label="Cancha"><option value="PRUEBA">Prueba (sin marcador)</option></select>
+<form id="fLlave" hidden><p style="margin:0 0 6px">Escribe la llave de administrador para poder mover el marcador. Se guarda solo en este teléfono.</p>
+<div style="display:grid;grid-template-columns:1fr auto;gap:8px"><input id="llave" type="password" autocomplete="off" aria-label="Llave de administrador"><button>Guardar</button></div></form>
+<section class="tab" aria-label="Marcador">
+<div class="jug"><button class="saq" id="s0" aria-label="Saca A"><i></i></button><span class="nom" id="n0">A</span><span class="jgs" id="g0"></span><span class="pts" id="p0">0</span></div>
+<div class="jug"><button class="saq" id="s1" aria-label="Saca B"><i></i></button><span class="nom" id="n1">B</span><span class="jgs" id="g1"></span><span class="pts" id="p1">0</span></div>
+<div class="pie" id="pie" role="status">Toca el círculo del jugador que saca.</div>
+</section>
+<button id="mic">Encender micrófono</button>
+<div class="oido" aria-live="polite"><small>Escuché</small><p id="txt">—</p><p id="que"></p></div>
+<div id="conf" hidden><p id="confT"></p><div class="dos"><button id="no">No</button><button id="si">Sí, cambiar</button></div></div>
+<div class="fila"><button id="mA">+ A</button><button id="mU">Deshacer</button><button id="mB">+ B</button></div>
+<form id="fTxt" style="display:grid;grid-template-columns:1fr auto;gap:8px"><input id="esc" placeholder="Prueba escribiendo: 15 30" aria-label="Frase de prueba" autocomplete="off"><button>Probar</button></form>
+<details><summary>Qué se puede decir</summary><ul id="frases"></ul></details>
+<details><summary>Ajustes</summary>
+<label class="chk"><input type="checkbox" id="oSaque">El primer número es del que saca (si lo quitas, siempre es de A)</label>
+<label class="chk"><input type="checkbox" id="oClave">Obedecer solo si digo antes «marcador» (canchas con mucho ruido)</label>
+</details>
+</main>
+<script>
+/*==LOGICA==*/
+const VAL={0:0,15:1,30:2,40:3}, TXT=['0','15','30','40','AD'];
+const PAL={cero:0,nada:0,love:0,un:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,treinta:30,cuarenta:40};
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const soloJuegos=st=>/^ws2812b/.test(st.hw||'');
+const modoNum=st=>soloJuegos(st)||!!st.tb;               // números corridos: juegos, o puntos de tie-break
+function pidx(x){ x=String(x??'').trim().toUpperCase(); if(/^(AD|A|V|ADV|VENT)/.test(x)) return 4; return VAL[x]??0; }
+function puntos(st){ // pareja [A,B] que la voz puede fijar
+  if(st.tb) return [0,1].map(j=>parseInt((st.pts||[])[j])||0);
+  if(soloJuegos(st)) return [...((st.games||[])[st.cur|0]||[0,0])];
+  const p=[0,1].map(j=>pidx((st.pts||[])[j])); if(p[0]===4)p[1]=3; if(p[1]===4)p[0]=3; return p;
+}
+const copia=o=>JSON.parse(JSON.stringify(o));
+// Motor: solo para prever el resultado; el marcador físico siempre manda
+function sumar(st0,j,na){
+  const st=copia(st0), o=1-j; if(st.fin) return st;
+  st.games=st.games||[[0,0]]; st.cur=st.cur|0; st.games[st.cur]=st.games[st.cur]||[0,0]; st.sets=st.sets||[0,0];
+  const g=st.games[st.cur], G=st.modo===2?8:6; let juego=false;
+  if(st.tb){ const p=puntos(st); p[j]++; st.pts=p.map(String); if(p[j]>=7&&p[j]-p[o]>=2) juego=true; }
+  else if(soloJuegos(st)) juego=true;
+  else{ const p=puntos(st);
+    if(p[j]===4||(p[j]===3&&(p[o]<3||(na&&p[o]===3)))) juego=true;
+    else{ if(p[o]===4) p[o]=3; else p[j]++; st.pts=p.map(i=>TXT[i]); } }
+  if(juego){ g[j]++; st.pts=['0','0']; const tb=st.tb; st.tb=false;
+    if(tb||(g[j]>=G&&g[j]-g[o]>=2)){ st.sets[j]++; const need=Math.ceil((st.bo||3)/2);
+      if(st.sets[j]>=need){ st.fin=true; st.win=j; } else { st.cur++; st.games[st.cur]=[0,0]; } }
+    else if(g[0]===G&&g[1]===G) st.tb=true; }
+  return st;
+}
+const totalJ=st=>(st.games||[]).reduce((s,g)=>s+(g?g[0]+g[1]:0),0);
+function quienSaca(st,s0){ // s0 = quien sacó el primer juego
+  const base=(s0+totalJ(st))%2; if(!st.tb||soloJuegos(st)) return base;
+  const p=puntos(st), n=p[0]+p[1]; return (base+Math.floor((n+1)/2))%2;
+}
+function jugadorEn(tk,noms){
+  for(let j=0;j<2;j++){ const ns=norm(noms[j]).split(' ').filter(x=>x.length>=3&&!/^jugador/.test(x)); if(tk.some(t=>ns.includes(t))) return j; }
+  const u=tk[tk.length-1]; if(u==='a') return 0; if(/^(b|be|ve)$/.test(u)) return 1; return null;
+}
+// «810» -> 8,10: el reconocedor a veces pega los dos números del tie-break. Se elige el corte más cercano al marcador actual
+function cortar(t,p){
+  let mejor=null,d0=99,emp=false;
+  for(let i=1;i<t.length;i++){ const a=t.slice(0,i),b=t.slice(i); if((a.length>1&&a[0]==='0')||(b.length>1&&b[0]==='0')||a.length>2||b.length>2) continue;
+    const d=Math.min(...[[+a,+b],[+b,+a]].map(q=>q[0]>=p[0]&&q[1]>=p[1]?q[0]-p[0]+q[1]-p[1]:98)); if(d<d0){ d0=d; mejor=[+a,+b]; emp=false } else if(d===d0) emp=true; }
+  return d0<98&&!emp?mejor:null;
+}
+// texto -> {t:'jgs',v} juegos del set | {t:'tb'} | {t:'par',v:[x,y]} (en el orden dicho) | {t:'punto'|'juego'|'vent',j} | {t:'undo'} | {t:'si'|'no'} | null
+function entender(txt,st,noms,saca){
+  let tk=norm(txt).split(' ').filter(Boolean); if(!tk.length) return null;
+  const num=modoNum(st), corto=tk.length<=4;
+  if(corto&&tk.some(t=>/^(deshacer|deshaz|correccion|corregir)$/.test(t))) return {t:'undo'};
+  if(tk.length<=2&&tk[0]==='si') return {t:'si'}; if(tk.length<=2&&tk[0]==='no') return {t:'no'};
+  if(!num){ const i=tk.lastIndexOf('ventaja');
+    if(i>=0){ const r=tk.slice(i+1); let j=jugadorEn(r,noms);
+      if(j===null&&r.some(t=>/^(saque|saca|dentro|adentro|servicio)$/.test(t))) j=saca;
+      if(j===null&&r.some(t=>/^(resto|fuera|afuera)$/.test(t))) j=1-saca;
+      return {t:'vent',j}; } }
+  if(corto){ const i=tk.findIndex(t=>/^(punto|juego|game)$/.test(t));
+    if(i>=0){ const j=jugadorEn(tk.slice(i+1),noms), g=tk[i]!=='punto';
+      if(j!==null) return {t:g?'juego':'punto',j}; if(g&&tk.length===1) return {t:'juego',j:null}; } }
+  const junto=tk.join(' ');
+  const mTb=/\b(muerte subita|(tie|tay|tai|tye|time|thai) ?(break|brake|brek|breik)|taibrek|taibreik)\b/.exec(junto);
+  if(mTb){ tk=junto.replace(mTb[0],' ').split(' ').filter(Boolean); if(!tk.some(t=>t in PAL||/^\d+$/.test(t))) return tk.length<=3?{t:'tb'}:null; }
+  // números
+  const it=[], nums=tk.filter(t=>/^\d+$/.test(t)).length;
+  for(const t of tk){
+    if(/^(a|y|x|por)$/.test(t)) continue;
+    if(/^(iguales|igual|todos)$/.test(t)){ it.push('='); continue; }
+    if(/^(deuce|dius|diuce|yus)$/.test(t)&&!num){ it.push('D'); continue; }
+    if(t in PAL){ it.push(PAL[t]); continue; }
+    if(/^\d+$/.test(t)){
+      if(!num){ const m=/^(0|15|30|40)(0|15|30|40)$/.exec(t); if(m){ it.push(+m[1],+m[2]); continue; }
+        if(/^[0-7]{2}$/.test(t)&&!(+t in VAL)){ it.push(+t[0],+t[1]); continue; } }
+      else if(st.tb&&nums===1&&t.length>1&&t.length<5){ const q=cortar(t,puntos(st)); if(q){ it.push(...q); continue; } }
+      else if(t.length===2&&!(st.tb&&/^1\d$/.test(t))){ it.push(+t[0],+t[1]); continue; }
+      it.push(+t); continue; }
+    it.push(null);
+  }
+  const vale=x=>typeof x==='number'&&(num? x<=(st.tb?40:9) : x in VAL), c=x=>num?x:VAL[x];
+  // en un marcador de puntos, los números de 1 a 7 solo pueden ser juegos del set
+  if(!num&&tk.length<=5){ const q=it.filter(x=>x!==null), ig=q.length===2&&q[1]==='=', v=ig?[q[0],q[0]]:q;
+    if(v.length===2&&v.every(x=>typeof x==='number'&&x<=7)&&(v[0]||v[1]||tk.includes('juegos'))) return {t:'jgs',v}; }
+  for(let i=it.length-1;i>=0;i--){
+    if(it[i]==='D') return {t:'par',v:[3,3]};
+    if(it[i]==='='){ if(vale(it[i-1])) return {t:'par',v:[c(it[i-1]),c(it[i-1])]}; if(!num&&it.length===1) return {t:'par',v:[3,3]}; return null; }
+    if(vale(it[i])){ let k=i; while(k>0&&vale(it[k-1])) k--; const n=i-k+1; if(n%2===0) return {t:'par',v:[c(it[i-1]),c(it[i])]}; i=k; }
+  }
+  return null;
+}
+const rep=(x,n)=>Array(Math.max(0,n)).fill(x), P=['p0','p1'];
+function correr(st,cmds,na){ return cmds.reduce((s,c)=>c==='p0'?sumar(s,0,na):c==='p1'?sumar(s,1,na):s,st); }
+function camino(p,T,num){ // comandos hacia adelante dentro del mismo juego, o null
+  if(num){ const d=[T[0]-p[0],T[1]-p[1]]; if(d[0]<0||d[1]<0) return null; const l=T[0]>=T[1]?1:0; return [...rep(P[l],d[l]),...rep(P[1-l],d[1-l])]; }
+  p=[...p]; const c=[]; const av=T[0]===4?0:T[1]===4?1:-1, M=av>=0?[3,3]:T;
+  if(av>=0&&p[av]===4) return [];
+  for(let j=0;j<2;j++) if(p[j]===4){ if(M[0]===3&&M[1]===3){ c.push(P[1-j]); p[j]=3; } else return null; }
+  if(M[0]<p[0]||M[1]<p[1]) return null;
+  c.push(...rep('p0',M[0]-p[0]),...rep('p1',M[1]-p[1])); if(av>=0) c.push(P[av]); return c;
+}
+function ganar(st,j,na){ const c=[], n=totalJ(st); let s=st; while(totalJ(s)===n&&!s.fin&&c.length<9){ s=sumar(s,j,na); c.push(P[j]); } return {c,s}; }
+// decide qué mandar. o:{noms,s0,porSaque,na,hist}
+function planear(e,st,o){
+  const saca=quienSaca(st,o.s0), num=modoNum(st), p=puntos(st), nom=j=>o.noms[j];
+  const ver=q=>num?q.join('-'):q.map(i=>TXT[i]).join('-');
+  if(st.fin&&e.t!=='undo') return {msg:'El partido ya terminó.'};
+  if(e.t==='undo') return {cmds:['undo'],msg:'Deshacer'};
+  if(e.t==='tb'){
+    if(st.tb) return {msg:'Ya están en tie-break. Di los puntos, por ejemplo «6 7».'};
+    const g=(st.games||[])[st.cur|0]||[0,0], G=st.modo===2?8:6;
+    if(Math.max(...g)!==G||Math.min(...g)!==G-1) return {msg:'El tie-break empieza en '+G+'-'+G+' y van '+g.join('-')+'.'};
+    const j=g[0]<g[1]?0:1; return {cmds:ganar(st,j,o.na).c,conf:1,msg:'Juego para '+nom(j)+' ('+G+'-'+G+') y empezar el tie-break'}; }
+  if(e.t==='jgs'){
+    const g=(st.games||[])[st.cur|0]||[0,0], R=[e.v[1],e.v[0]], igual=q=>q[0]===g[0]&&q[1]===g[1];
+    if(igual(e.v)||(o.porSaque&&igual(R))) return {msg:'Los juegos ya están '+g.join('-')+'.',igual:1};
+    const df=q=>q[0]<g[0]||q[1]<g[1]?99:q[0]-g[0]+q[1]-g[1], lid=p[0]===p[1]?-1:p[0]>p[1]?0:1;
+    let T=e.v, duda=0;
+    if(o.porSaque&&e.v[0]!==e.v[1]){ const a=df(e.v),b=df(R);
+      if(a!==b) T=a<b?e.v:R;
+      else if(a===1&&lid>=0) T=e.v[lid]>g[lid]?e.v:R;
+      else { duda=1; T=(saca===1)?e.v:R; } }          // tras el juego canta primero el que va a sacar
+    const d=df(T); if(d===99) return {msg:'Los juegos van '+g.join('-')+'. Para regresar di «deshacer».'};
+    if(d>3) return {msg:'De '+g.join('-')+' a '+T.join('-')+' son '+d+' juegos. Por voz avanzo máximo 3 a la vez.'};
+    let s=st, c=[]; const l=T[0]>=T[1]?1:0;
+    for(const j of [...rep(l,T[l]-g[l]),...rep(1-l,T[1-l]-g[1-l])]){ if((s.cur|0)!==(st.cur|0)||s.tb||s.fin) return {msg:T.join('-')+' no es posible desde '+g.join('-')+'.'}; const q=ganar(s,j,o.na); c.push(...q.c); s=q.s; }
+    const quien=T[0]-g[0]?0:1, claro=d===1&&!duda&&quien===lid&&p[lid]>=3;   // solo directo si ese jugador tenía punto para juego
+    return {cmds:c,conf:claro?0:1,msg:d===1?'Juego para '+nom(quien)+': juegos '+T.join('-'):'Juegos '+T.join('-')+' (A-B)'}; }
+  if(e.t==='punto') return {cmds:[P[e.j]],msg:(soloJuegos(st)&&!st.tb?'Juego':'Punto')+' para '+nom(e.j)};
+  if(e.t==='juego'){
+    let j=e.j; if(soloJuegos(st)&&!st.tb) return j===null?{msg:'¿Juego de quién? Di el nombre.'}:{cmds:[P[j]],msg:'Juego para '+nom(j)};
+    if(st.tb) return {msg:'En tie-break di los puntos, por ejemplo «6 4».'};
+    if(j===null){ if(Math.max(...p)<3||p[0]===p[1]) return {msg:'¿Juego de quién? Di el nombre.'}; j=p[0]>p[1]?0:1; }
+    if(p[1-j]===4) return {cmds:rep(P[j],o.na?2:3),conf:1,msg:'Juego para '+nom(j)};
+    const n=p[j]===4?1:p[1-j]===3?(o.na?4-p[j]:5-p[j]):4-p[j];
+    return {cmds:rep(P[j],n),conf:n>1&&p[j]<3?1:0,msg:'Juego para '+nom(j)};
+  }
+  let T; if(e.t==='vent'){ if(e.j===null) return {msg:'¿Ventaja de quién? Di el nombre.'}; if(o.na) return {msg:'Este partido es a punto de oro, no hay ventajas.'}; T=[3,3]; T[e.j]=4; }
+  else { T=o.porSaque&&saca===1?[e.v[1],e.v[0]]:[...e.v];
+    if(o.porSaque&&num&&T[0]!==T[1]){ const R=[T[1],T[0]], df=q=>q[0]<p[0]||q[1]<p[1]?99:q[0]-p[0]+q[1]-p[1]; if(df(R)<df(T)&&df(R)<99&&!(T[0]===p[0]&&T[1]===p[1])) T=R; } }
+  if(st.tb&&p[0]+p[1]<3&&T.join()===((st.games||[])[st.cur|0]||[]).join()) return {msg:'Los juegos ya están '+T.join('-')+'. Sigue el tie-break: di los puntos.',igual:1};
+  if(T[0]===p[0]&&T[1]===p[1]) return {msg:'Ya está en '+ver(p)+'.',igual:1};
+  const c=camino(p,T,num);
+  if(c){ const f=correr(st,c,o.na), en=num&&!st.tb?(f.games[st.cur|0]||[]):null;
+    if(en?(en[0]!==T[0]||en[1]!==T[1]):(st.tb&&!f.tb?false:puntos(f).join()!==T.join())) return {msg:'No es un marcador posible desde '+ver(p)+'.'};
+    return {cmds:c,conf:c.length>(num&&!st.tb?2:3)?1:0,msg:'Cambiar a '+ver(T)}; }
+  // empezó otro juego sin que nadie cantara el anterior
+  if(!num&&e.t==='par'&&e.v[0]+e.v[1]===1&&Math.max(...p)>=3&&p[0]!==p[1]){
+    const g=p[0]>p[1]?0:1, s2=sumar(st,g,o.na);
+    if(!s2.fin&&!s2.tb){ const sq=quienSaca(s2,o.s0), N=o.porSaque&&sq===1?[e.v[1],e.v[0]]:e.v;
+      return {cmds:[P[g],N[0]?'p0':'p1'],conf:1,msg:'Juego para '+nom(g)+' y empezar el siguiente '+ver(N)}; } }
+  // corrección hacia atrás
+  const h=o.hist||[]; let k=-1; for(let i=h.length-1;i>=0;i--) if(h[i]===T.join()){ k=i; break; }
+  if(k>=0&&k<h.length-1) return {cmds:rep('undo',h.length-1-k),conf:1,msg:'Corregir a '+ver(T)};
+  const n=p[0]+p[1]; if(!num&&(Math.max(...p)>3||n>=6)) return {msg:'No puedo corregir a '+ver(T)+' de golpe. Di «deshacer».'};
+  const av=camino([0,0],T,num); return {cmds:[...rep('undo',n),...av],conf:1,msg:'Corregir a '+ver(T)};
+}
+/*==FIN==*/
+</script>
+<script>
+const $=i=>document.getElementById(i), ls={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const cfg=()=>{let c={};try{c=JSON.parse(ls.get('marc_cfg','{}'))}catch(e){} let u=String(c.url||'https://marcadores-club.andymexico58.workers.dev').trim().replace(/\/+$/,''); if(!/^https?:/.test(u))u='https://'+u; return {...c,url:u,key:String(c.key||'').trim()}};
+const nuevo=()=>({a:'Jugador A',b:'Jugador B',pts:['0','0'],games:[[0,0]],sets:[0,0],cur:0,bo:3});
+let demo=[nuevo()], courts={}, skew=0, cancha='PRUEBA', cola=[], hist=[], prop=null, enviando=false, hClave='', errMsg='', espera=0, meta=null;
+const esDemo=()=>cancha==='PRUEBA';
+const real=()=>esDemo()?demo[demo.length-1]:courts[cancha]?.state;
+const na=()=>{const k=courts[cancha],v=k?.state?.na??k?.assign?.na;return v==1};
+const previsto=()=>{const st=real(); if(!st)return null; if(esDemo()||!cola.length)return st;
+  if(cola.some(x=>x.cmd==='undo')) return cola[cola.length-1].fin||st;
+  return correr(st,cola.map(x=>x.cmd),na())};
+const campoSaque=st=>[st?.saca,st?.srv,st?.sv].find(x=>x===0||x===1);
+function s0(){ const st=real(), r=campoSaque(st); if(r!==undefined){ return [0,1].find(x=>quienSaca(st,x)===r) } return +ls.get('voz_s0_'+cancha,0) }
+const noms=st=>[st.a||courts[cancha]?.assign?.a||'A',st.b||courts[cancha]?.assign?.b||'B'];
+const enLinea=()=>esDemo()||(courts[cancha]?.ts&&Date.now()+skew-courts[cancha].ts<75000);
+
+function pintar(){
+  const st=previsto(); $('fLlave').hidden=esDemo()||!!cfg().key;
+  const bot=!st||(!esDemo()&&(!cfg().key||enviando)); ['mA','mB','mU'].forEach(i=>$(i).disabled=bot);
+  if(!st){ $('p0').textContent=$('p1').textContent='–'; pie('Esta cancha todavía no reporta.','mal'); return; }
+  const n=noms(st), p=puntos(st), solo=soloJuegos(st)&&!st.tb, sq=quienSaca(st,s0());
+  for(let j=0;j<2;j++){ $('n'+j).textContent=n[j]; $('p'+j).textContent=modoNum(st)?p[j]:(p[j]===3&&p[1-j]===4?'40':TXT[p[j]]);
+    $('g'+j).textContent=(st.games||[]).slice(0,(st.cur|0)+(solo?0:1)).map(g=>g?g[j]:'').join(''); $('s'+j).classList.toggle('on',sq===j); $('s'+j).setAttribute('aria-pressed',sq===j); }
+  if(errMsg) pie(errMsg,'mal');
+  else if(st.fin) pie('Partido terminado.','ok');
+  else if(cola.length||enviando) pie('Enviado. Esperando a que el marcador lo muestre…','esp');
+  else if(!enLinea()) pie('El marcador está sin señal.','mal');
+  else pie(esDemo()?'Modo de prueba: no mueve ningún marcador.':st.tb?'Tie-break. El marcador ya muestra esto.':'El marcador ya muestra esto.',esDemo()?'':'ok');
+}
+function pie(t,c){ $('pie').textContent=t; $('pie').className='pie '+c }
+function anotar(){ const st=real(); if(!st)return; const cl=cancha+'|'+totalJ(st)+'|'+!!st.tb; const p=puntos(st).join();
+  if(soloJuegos(st)||cl!==hClave){ hClave=cl; hist=puntos(st).join()==='0,0'?['0,0']:[p]; return }
+  if(hist[hist.length-1]===p) return; const k=hist.lastIndexOf(p);
+  // solo es historia confiable si avanzó exactamente un punto
+  const u=hist[hist.length-1].split(',').map(Number), q=p.split(',').map(Number);
+  if([0,1].some(j=>puntos(sumar({...st,pts:modoNum(st)?u.map(String):u.map(i=>TXT[i])},j,na())).join()===p)) hist.push(p);
+  else if(k>=0) hist.length=k+1; else hist=[p]; }
+
+async function mandar(cmds,fin){
+  errMsg='';
+  if(esDemo()){ for(const c of cmds){ if(c==='undo'){ if(demo.length>1)demo.pop() } else demo.push(sumar(real(),+c[1],false)); anotar() } pintar(); return }
+  if(enviando){ $('que').textContent='Espera: todavía se está enviando el cambio anterior.'; return }
+  if(!cfg().key){ $('que').textContent='Falta la llave de administrador.'; pintar(); return }
+  enviando=true; const id=cancha; pintar();
+  try{ for(const c of cmds){
+      const r=await fetch(cfg().url+'/api/cmd/'+id,{method:'POST',headers:{'content-type':'application/json','x-admin-key':cfg().key},body:JSON.stringify({cmd:c})});
+      if(r.status===401||r.status===403){ const k=cfg(); delete k.key; ls.set('marc_cfg',JSON.stringify(k)); throw Error('La llave de administrador no es correcta.') }
+      if(!r.ok) throw Error('El servidor rechazó el cambio ('+r.status+').');
+      const j=await r.json().catch(()=>({})); if(id===cancha) cola.push({cmd:c,cid:j.cid||0,fin}); }
+    navigator.vibrate&&navigator.vibrate(60);
+  }catch(x){ errMsg=(x.name==='TypeError'?'Sin conexión con el servidor.':x.message)+' Revisa el marcador antes de seguir.'; meta=null }
+  enviando=false; if(id===cancha) limpiar(); clearTimeout(espera);
+  if(cola.length) espera=setTimeout(()=>{ if(cola.length){ cola=[]; meta=null; errMsg='El marcador no ha respondido. Revisa que tenga señal.'; pintar() } },30000);
+  pintar();
+}
+function limpiar(){ const st=real(); if(!st||!cola.length||enviando)return; const ack=st.ack|0; cola=cola.filter(x=>x.cid>ack);
+  if(!cola.length){ clearTimeout(espera); if(meta&&JSON.stringify(puntos(st))!==meta){ errMsg='El marcador quedó distinto a lo pedido. Revísalo o vuelve a decirlo.' } meta=null } }
+function proponer(p){ prop=p; $('confT').textContent='¿'+p.msg+'?'; $('conf').hidden=false; clearTimeout(proponer.h); proponer.h=setTimeout(cerrar,12000) }
+function cerrar(){ prop=null; $('conf').hidden=true }
+function ejecutar(p,e){ cerrar(); const st=previsto(); let fin=null; if(p.cmds.includes('undo')&&e&&e.T) fin=null;
+  $('que').textContent=p.msg; const fu=p.cmds.includes('undo')?null:correr(st,p.cmds,na()); meta=fu&&!(st.tb&&!fu.tb)&&!fu.fin?JSON.stringify(puntos(fu)):null; return mandar(p.cmds,fin) }
+
+let ultRel={k:'',t:0};
+function oir(txt,final){
+  $('txt').textContent=txt; let t=txt;
+  if($('oClave').checked){ const m=norm(txt).split(' '), i=m.lastIndexOf('marcador'); if(i<0){ if(final)$('que').textContent='Sin la palabra «marcador», no cambio nada.'; return } t=m.slice(i+1).join(' ') }
+  const st=previsto(); if(!st){ if(final)$('que').textContent='Elige una cancha que esté reportando.'; return }
+  const e=entender(t,st,noms(st),quienSaca(st,s0()));
+  if(!e){ if(final)$('que').textContent='No es un marcador; no cambio nada.'; return }
+  if(!final&&(e.t!=='par'||modoNum(st))) return;                       // las órdenes sueltas solo con la frase completa
+  if(e.t==='si'){ if(prop) ejecutar(prop); return } if(e.t==='no'){ cerrar(); return }
+  if(!/^(par|jgs|tb)$/.test(e.t)){ const k=JSON.stringify(e), a=Date.now(); if(k===ultRel.k&&a-ultRel.t<1500) return; ultRel={k,t:a} }
+  if(cola.some(x=>x.cmd==='undo')){ if(final)$('que').textContent='Espera a que el marcador termine de corregir.'; return }
+  const p=planear(e,st,{noms:noms(st),s0:s0(),porSaque:$('oSaque').checked,na:na(),hist:cola.length?[]:hist});
+  if(!p.cmds||!p.cmds.length){ if(final||!p.igual)$('que').textContent=p.msg; return }
+  if(p.conf){ if(!final)return; if(prop&&prop.msg===p.msg) ejecutar(p); else { $('que').textContent='Repítelo, di «sí» o toca el botón para confirmar.'; proponer(p) } return }
+  ejecutar(p);
+}
+
+// Micrófono
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition; let rec=null, quiero=false, lock=null, fallos=0, est=0;
+function escuchar(){
+  rec=new SR(); rec.lang='es-MX'; rec.continuous=true; rec.interimResults=true; let hechos=new Set();
+  rec.onresult=ev=>{ fallos=0; clearTimeout(est);
+    for(let i=ev.resultIndex;i<ev.results.length;i++){ const r=ev.results[i], t=r[0].transcript.trim(); if(!t)continue;
+      if(r.isFinal){ if(!hechos.has(i)){ hechos.add(i); oir(t,true) } }
+      else { $('txt').textContent=t; est=setTimeout(()=>oir(t,false),450) } } };   // no espera el final de la frase: ahorra cerca de 1 s
+  rec.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'){ quiero=false; $('que').textContent='El navegador no dio permiso de micrófono. Actívalo en los permisos de esta página.' }
+    else if(e.error==='network'){ fallos++; $('que').textContent='El reconocimiento de voz necesita internet.' } else if(e.error==='audio-capture'){ quiero=false; $('que').textContent='No encuentro un micrófono.' } };
+  rec.onend=()=>{ if(quiero) setTimeout(()=>quiero&&escuchar(),Math.min(5000,250*(1+fallos*4))); else micro(false) };
+  try{ rec.start() }catch(e){}
+}
+function micro(on){ $('mic').classList.toggle('on',on); $('mic').textContent=on?'Escuchando. Toca para apagar':'Encender micrófono' }
+async function pantalla(){ try{ lock=await navigator.wakeLock?.request('screen') }catch(e){} }
+$('mic').onclick=()=>{ if(!SR){ $('que').textContent='Este navegador no reconoce voz. Usa Chrome en Android o Safari en iPhone.'; return }
+  quiero=!quiero; micro(quiero); if(quiero){ escuchar(); pantalla() } else { try{rec.stop()}catch(e){} lock?.release?.(); lock=null } };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&quiero) pantalla() });
+
+$('si').onclick=()=>prop&&ejecutar(prop); $('no').onclick=cerrar;
+$('mA').onclick=()=>ejecutar({cmds:['p0'],msg:'+ A'}); $('mB').onclick=()=>ejecutar({cmds:['p1'],msg:'+ B'}); $('mU').onclick=()=>ejecutar({cmds:['undo'],msg:'Deshacer'});
+$('fTxt').onsubmit=e=>{ e.preventDefault(); const v=$('esc').value; if(v.trim()) oir(v,true); $('esc').select() };
+$('fLlave').onsubmit=e=>{ e.preventDefault(); const v=$('llave').value.trim(); if(!v)return; let c={}; try{c=JSON.parse(ls.get('marc_cfg','{}'))}catch(x){} c.key=v; ls.set('marc_cfg',JSON.stringify(c)); $('llave').value=''; errMsg=''; pintar() };
+[0,1].forEach(j=>$('s'+j).onclick=()=>{ const st=previsto(); if(!st)return;
+  if(campoSaque(real())!==undefined){ if(!soloJuegos(st)) mandar(['srv'+j]); return }
+  ls.set('voz_s0_'+cancha,[0,1].find(x=>quienSaca(st,x)===j)); pintar() });
+$('oSaque').checked=ls.get('voz_saque','1')==='1'; $('oClave').checked=ls.get('voz_clave','0')==='1';
+$('oSaque').onchange=e=>ls.set('voz_saque',e.target.checked?1:0); $('oClave').onchange=e=>ls.set('voz_clave',e.target.checked?1:0);
+$('frases').innerHTML=['«15 30», «cero 40», «30 iguales»: el marcador del juego','«iguales», «ventaja Andrés», «ventaja saque», «ventaja resto»','«juego» (gana el que va adelante) o «juego Andrés»','«punto Andrés», «punto A», «punto B»','«deshacer» o «corrección»','«3 2», «6 5», «6 6»: los juegos del set, al terminar un juego','«muerte súbita» o «tie break»: pasa a 6-6, cuando el set va 6-5','En tie-break, los puntos: «6 7», «7 7», «8 10»','En marcadores 8x32 y 16x16, que solo llevan juegos: «3 2»'].map(x=>'<li>'+x+'</li>').join('');
+
+// Tablero
+function lista(){ const s=$('cancha'); for(const c of Object.keys(courts).sort()) if(courts[c].state&&!s.querySelector(`[value="${c}"]`)) s.add(new Option('Cancha '+(+c.slice(1)||c),c));
+  const g=ls.get('voz_cancha',''); if(g&&!lista.ya&&s.querySelector(`[value="${g}"]`)){ lista.ya=1; s.value=g; elegir() } }
+function elegir(){ cancha=$('cancha').value; cola=[]; meta=null; errMsg=''; clearTimeout(espera); cerrar(); hClave=''; anotar(); pintar() }
+$('cancha').onchange=()=>{ lista.ya=1; ls.set('voz_cancha',$('cancha').value); elegir() };
+function llego(c){ if(c===cancha){ anotar(); limpiar(); pintar() } }
+const vivo=on=>{ $('vivo').textContent=on?'en vivo':'sin conexión'; $('vivo').classList.toggle('on',on) };
+try{ const es=new EventSource(cfg().url+'/api/stream');
+  es.addEventListener('snap',e=>{ const d=JSON.parse(e.data); skew=(d.now||Date.now())-Date.now(); for(const c in d.courts) courts[c]={...d.courts[c],c}; lista(); llego(cancha); vivo(true) });
+  es.addEventListener('upd',e=>{ const v=JSON.parse(e.data); courts[v.c]=v; lista(); llego(v.c) });
+  es.addEventListener('seen',e=>{ const d=JSON.parse(e.data); if(courts[d.c]){ Object.assign(courts[d.c],d); llego(d.c) } });
+  es.onopen=()=>vivo(true); es.onerror=()=>vivo(false); }catch(e){ vivo(false) }
+setInterval(pintar,5000); anotar(); pintar();
+</script></body></html>
