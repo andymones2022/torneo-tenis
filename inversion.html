@@ -29,7 +29,7 @@ body.incrustado header{display:none}
     <p class="text-sm text-gray-600">Área de administración. Los costos están cifrados y solo se abren con el usuario y la contraseña.</p>
     <label class="block text-sm"><span class="font-bold">Usuario</span><input id="aU" name="username" autocomplete="username" required class="mt-1 w-full border border-gray-300 rounded px-2 py-1.5"></label>
     <label class="block text-sm"><span class="font-bold">Contraseña</span><input id="aP" name="password" type="password" autocomplete="current-password" required class="mt-1 w-full border border-gray-300 rounded px-2 py-1.5"></label>
-    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="aR"> Recordar en este equipo</label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="aR"> Recordar en este equipo (si no, la sesión dura 8 horas)</label>
     <button class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2 rounded">Entrar</button>
     <p id="aE" class="text-sm text-red-600 h-5"></p>
   </form>
@@ -312,10 +312,10 @@ async function abrir(usuario,clave){
 function arrancar(d){PIEZAS0=d.PIEZAS0;MODELOS=d.MODELOS;S=cargar();$('acceso').style.display='none';pintaNegIn();todo();pintaSlots();negocio();}
 $('fAcceso').onsubmit=async e=>{e.preventDefault();$('aE').textContent='Abriendo…';
   try{const u=$('aU').value,p=$('aP').value,d=await abrir(u,p);
-    try{(($('aR').checked)?localStorage:sessionStorage).setItem('inv_acceso',JSON.stringify([u,p]))}catch(x){}
+    try{localStorage.setItem('inv_acceso',JSON.stringify($('aR').checked?[u,p]:[u,p,Date.now()+8*3600e3]))}catch(x){}
     $('aE').textContent='';arrancar(d);}catch(x){$('aE').textContent='Usuario o contraseña incorrectos.';$('aP').value='';}};
 function salir(){try{localStorage.removeItem('inv_acceso');sessionStorage.removeItem('inv_acceso')}catch(x){}location.reload();}
-(async()=>{let g=null;try{g=JSON.parse(sessionStorage.getItem('inv_acceso')||localStorage.getItem('inv_acceso')||'null')}catch(x){}
+(async()=>{let g=(()=>{let x=null;try{x=JSON.parse(localStorage.getItem('inv_acceso')||sessionStorage.getItem('inv_acceso')||'null');if(x&&x[2]&&Date.now()>x[2]){localStorage.removeItem('inv_acceso');x=null}}catch(e){x=null}return x})();
   if(g)try{arrancar(await abrir(g[0],g[1]));return;}catch(x){salir();}
   $('aU').focus();})();
 </script>
