@@ -36,20 +36,68 @@ const css=document.createElement('style');css.textContent=`
 #cz-log form{background:#fff;border-radius:12px;padding:16px;width:min(320px,90%);font:14px 'Segoe UI',Arial,sans-serif}
 #cz-log input{width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:6px;padding:7px;margin:4px 0 8px}
 #cz-log button{width:100%;background:#15803d;color:#fff;border:0;border-radius:8px;padding:9px;font-weight:700}
+
+#cz-tab{display:block!important;font-size:13px!important;padding:7px 8px!important;width:100%;margin-top:8px;border:0;border-radius:8px;background:#ecfdf5;color:#15803d;font:700 13px 'Segoe UI',Arial,sans-serif;padding:7px 8px;cursor:pointer;text-align:left;touch-action:none;user-select:none}
+#cz-tab:hover{background:#d1fae5}
+#cz-pan{position:absolute;z-index:22;right:12px;top:12px;bottom:12px;width:min(340px,calc(100% - 24px));overflow:auto;background:#fff;border-radius:12px;box-shadow:0 10px 32px #0005;font:13px 'Segoe UI',Arial,sans-serif;color:#13202e;padding:12px 14px;transform:translateX(calc(100% + 24px));opacity:0;transition:transform .35s ease,opacity .35s ease;pointer-events:none}
+#cz-pan.abierto{transform:none;opacity:1;pointer-events:auto}
+#cz-pan h3{margin:10px 0 4px;font-size:13px;color:#15803d;border-bottom:1px solid #e5e7eb;padding-bottom:3px}
+#cz-pan table{width:100%;border-collapse:collapse}#cz-pan td{padding:2px 0;vertical-align:top}#cz-pan td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cz-pan tr.b td{font-weight:700}#cz-pan tr.g td{font-weight:800;color:#15803d;font-size:14px}
+#cz-pan .cab{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#cz-pan .cab span{display:flex;gap:4px;white-space:nowrap}#cz-pan .cab button{border:0;background:#f3f4f6;border-radius:6px;padding:3px 8px!important;margin:0;cursor:pointer;font:700 12px 'Segoe UI',Arial,sans-serif!important;line-height:1.3;min-height:0;min-width:0;width:auto;height:auto}
+#cz-pan .nota{font-size:11px;color:#667;margin-top:8px}
+#cz-bar{height:10px;border-radius:5px;overflow:hidden;display:flex;margin:6px 0 2px}#cz-bar span{display:block;height:10px}
 .cz-pulso{animation:czp .45s}@keyframes czp{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}`;
 document.head.appendChild(css);
 const st=document.getElementById('stage');
 const ask=document.createElement('div');ask.id='cz-ask';ask.hidden=true;
 ask.innerHTML='<div>🔧 <b>¿Quiere cambiar el modelo de marcador?</b></div><div id="cz-q" style="margin-top:4px;color:#455"></div><div class="f"><button id="cz-no">Seguir caminando</button><button id="cz-si">Cambiar modelo ▶</button></div><div style="margin-top:6px;font-size:12px;color:#667">También con el botón derecho del ratón o la flecha →</div>';
 const tot=document.createElement('div');tot.id='cz-tot';tot.hidden=true;
-tot.innerHTML='<div style="font-size:12px;color:#566">💼 Costo total del club</div><div class="v" id="cz-v"></div><div class="d" id="cz-d"></div><small id="cz-s"></small>';
+tot.innerHTML='<div style="font-size:12px;color:#566">💼 Costo total del club</div><div class="v" id="cz-v"></div><div class="d" id="cz-d"></div><small id="cz-s"></small><button id="cz-tab" title="Pasa el ratón o mantén presionado para ver el desglose; un clic lo deja fijo">📊 Desglose de la inversión ›</button>';
 st.appendChild(ask);st.appendChild(tot);
+const pan=document.createElement('div');pan.id='cz-pan';st.appendChild(pan);
 
 let actual=null,clave='',previo=null;
 function pintaTotal(conDelta){const t=total(),$v=document.getElementById('cz-v');$v.textContent=fmt(t);
   const d=document.getElementById('cz-d');if(conDelta&&previo!=null&&Math.abs(t-previo)>=.5){const x=t-previo;d.innerHTML=`<span style="color:${x>0?'#c0262d':'#15803d'}">${x>0?'▲ +':'▼ −'}${fmt(Math.abs(x))}</span>`;$v.classList.remove('cz-pulso');void $v.offsetWidth;$v.classList.add('cz-pulso')}else if(!conDelta)d.textContent='';
   previo=t;const pc=pantallaClub(),c=actual&&P.C[actual-1];
-  document.getElementById('cz-s').innerHTML=(c?`${c.nm}: ${P.MD[c.md].t} ${fmt2(costo(c.md))}<br>`:'')+`${P.C.length} marcadores${pc.n?` + ${pc.n} pantalla del club ${fmt(pc.t)}`:''}`;tot.hidden=false;}
+  document.getElementById('cz-s').innerHTML=(c?`${c.nm}: ${P.MD[c.md].t} ${fmt2(costo(c.md))}<br>`:'')+`${P.C.length} marcadores${pc.n?` + ${pc.n} pantalla del club ${fmt(pc.t)}`:''}`;tot.hidden=false;if(pan.classList.contains('abierto'))pintaPanel();}
+
+// ---- Desglose para socios e inversionistas ----
+const NEG0={margen:60,eng:20,plazo:36,tasaC:24,banco:70,tasaB:17.66,aper:2,plazoB:36,com:8,fund:60,isr:30,clubes:10};
+const pmt=(r,n,v)=>n<=0?0:r===0?v/n:v*r/(1-Math.pow(1+r,-n));
+function negocio(costoT){let N={...NEG0};try{Object.assign(N,JSON.parse(localStorage.getItem('negocio_v1')||'{}'))}catch(e){}
+  const precio=costoT*(1+N.margen/100),eng=precio*N.eng/100,men=pmt(N.tasaC/1200,N.plazo,precio-eng),cred=costoT*N.banco/100,pb=pmt(N.tasaB/1200,N.plazoB,cred),
+  inte=pb*N.plazoB-cred,aper=cred*N.aper/100,cap=costoT-cred+aper,com=precio*N.com/100,ing=eng+men*N.plazo,uai=ing-costoT-inte-aper-com,un=uai-Math.max(0,uai)*N.isr/100;
+  let acc=eng-com-cap,mes=acc>=0?0:null;for(let m=1;m<=120&&mes==null;m++){acc+=(m<=N.plazo?men:0)-(m<=N.plazoB?pb:0);if(acc>=0)mes=m}
+  return {N,precio,eng,men,cred,pb,inte,aper,cap,com,ing,uai,un,mes};}
+let fijo=false,timer=null,pausePorPanel=false;
+function pintaPanel(){if(!D)return;const g={};P.C.forEach(c=>{g[c.md]=(g[c.md]||0)+1});const pc=pantallaClub(),t=total(),n=negocio(t);
+  const tr=(a,b,k)=>`<tr class="${k||''}"><td>${a}</td><td class="n">${b}</td></tr>`,nom=document.title.split('·')[0].replace(/^Canchas\s+/,'').trim();
+  const cols=['#15803d','#f59e0b','#0ea5e9','#9ca3af','#dc2626'],seg=[[t,'Marcadores (materiales)'],[n.inte+n.aper,'Banco: intereses y apertura'],[n.com,`Vendedor (${n.N.com}%)`],[n.uai-n.un,`ISR estimado (${n.N.isr}%)`],[n.un,'Utilidad neta']],tot2=seg.reduce((a,x)=>a+Math.max(0,x[0]),0)||1;
+  pan.innerHTML=`<div class="cab"><b style="font-size:14px">📊 ${nom}</b><span><button id="cz-pin" title="Fijar o soltar">${fijo?'📌 Fijo':'📌 Fijar'}</button><button id="cz-x" title="Cerrar">✕</button></span></div>`+
+  `<h3>1. Equipo a instalar</h3><table>`+Object.entries(g).map(([k,q])=>tr(`${q} × ${P.MD[k].t}`,fmt(q*costo(k)))).join('')+(pc.n?tr(`${pc.n} × pantalla del club`,fmt(pc.t)):'')+tr('Inversión en marcadores',fmt(t),'g')+`</table>`+
+  `<h3>2. Venta al club</h3><table>`+tr(`Precio de venta (margen ${n.N.margen}%)`,fmt(n.precio),'b')+tr(`Enganche ${n.N.eng}%`,fmt(n.eng))+tr(`${n.N.plazo} mensualidades al ${n.N.tasaC}% anual`,fmt(n.men)+'/mes')+tr('Total que paga el club',fmt(n.ing),'b')+`</table>`+
+  `<h3>3. Cómo se financia</h3><table>`+tr(`Crédito del banco (${n.N.banco}% al ${n.N.tasaB}%)`,fmt(n.cred))+tr(`Pago al banco, ${n.N.plazoB} meses`,fmt(n.pb)+'/mes')+tr('Capital que ponen los socios',fmt(n.cap),'b')+tr('Flujo mensual libre',fmt(n.men-n.pb))+tr('Se recupera el capital',n.mes==null?'más de 10 años':n.mes===0?'con el enganche':'en el mes '+n.mes,'b')+`</table>`+
+  `<h3>4. A dónde va cada peso</h3><div id="cz-bar">`+seg.map((x,i)=>`<span style="width:${Math.max(0,x[0])/tot2*100}%;background:${cols[i]}" title="${x[1]}"></span>`).join('')+`</div><table>`+
+  seg.map((x,i)=>tr(`<span style="color:${cols[i]}">■</span> ${x[1]}`,fmt(x[0]))).join('')+tr('Total que paga el club',fmt(n.ing),'b')+`</table>`+
+  `<h3>5. Reparto de la utilidad</h3><table>`+tr('Utilidad neta del club',fmt(n.un),'g')+tr(`Socios fundadores (${n.N.fund}%)`,fmt(n.un*n.N.fund/100),'b')+tr(`Socios temporales e inversionistas (${100-n.N.fund}%)`,fmt(n.un*(100-n.N.fund)/100),'b')+tr('Rendimiento sobre el capital',(n.cap?n.un/n.cap*100:0).toFixed(0)+'%')+tr(`En un año con ${n.N.clubes} clubes así`,fmt(n.un*n.N.clubes),'b')+`</table>`+
+  `<div class="nota">Cifras de ejemplo antes de IVA. Cambian al momento si cambias un marcador en el paseo; los datos del negocio se ajustan en la página Inversión.</div>`;
+  document.getElementById('cz-pin').onclick=e=>{e.stopPropagation();fijo=!fijo;fijo?abrirPanel():cerrarPanel();};
+  document.getElementById('cz-x').onclick=e=>{e.stopPropagation();fijo=false;cerrarPanel();};}
+function abrirPanel(){clearTimeout(timer);pintaPanel();pan.classList.add('abierto');if(P.mode==='tour'&&P.playing){P.setPlay(false);pausePorPanel=true}}
+function cerrarPanel(){clearTimeout(timer);pan.classList.remove('abierto');if(pausePorPanel&&ask.hidden&&P.mode==='tour'){P.setPlay(true)}pausePorPanel=false;}
+function cerrarLuego(ms){if(fijo)return;clearTimeout(timer);timer=setTimeout(cerrarPanel,ms);}
+const tab=tot.querySelector('#cz-tab');let tDown=0;
+tab.addEventListener('mouseenter',()=>abrirPanel());
+tab.addEventListener('mouseleave',()=>cerrarLuego(2500));
+pan.addEventListener('mouseenter',()=>clearTimeout(timer));
+pan.addEventListener('mouseleave',()=>cerrarLuego(2500));
+tab.addEventListener('pointerdown',e=>{tDown=Date.now();abrirPanel();});
+tab.addEventListener('pointerup',e=>{if(Date.now()-tDown<350){fijo=!fijo;fijo?abrirPanel():cerrarPanel();}else if(e.pointerType!=='mouse')cerrarLuego(1500);});
+addEventListener('keydown',e=>{if(D&&(e.key==='d'||e.key==='D')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){fijo=!fijo;fijo?abrirPanel():cerrarPanel();}});
+
 function pregunta(n){actual=n;const c=P.C[n-1];document.getElementById('cz-q').textContent=`${c.nm} · modelo actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;ask.hidden=false;pintaTotal(false);}
 function cerrar(){ask.hidden=true;}
 function cambiar(){if(!actual)return;const c=P.C[actual-1],i=ORDEN.indexOf(c.md),sig=ORDEN[(i+1)%ORDEN.length];P.setModel([actual],{md:sig});
@@ -65,9 +113,9 @@ function vigila(){requestAnimationFrame(vigila);if(!D||!window.PASEO)return;
   let n=0,k='';
   if(P.mode==='tour'){const q=P.stops[P.nearStop()];if(q&&q.t==='score'&&Math.abs(q.d-P.s)<.06){n=q.n;k='t'+q.d}}
   else if(P.mode==='free'){let b=1e9;P.C.forEach(c=>{if(!c.eye)return;const d=Math.hypot(c.eye[0]-P.pos[0],c.eye[1]-P.pos[1]);if(d<b){b=d;n=c.n}});if(b>5)n=0;k='f'+n}
-  if(!n){if(!ask.hidden)cerrar();clave='';tot.hidden=!(P.mode==='tour'||P.mode==='free')||previo==null;return}
+  if(!n){if(!ask.hidden)cerrar();clave='';return}
   if(k!==clave){clave=k;if(P.mode==='tour'&&P.playing)P.setPlay(false);pregunta(n)}}
-async function iniciar(u,p){D=await abrir(u,p);cfg=config();previo=null;requestAnimationFrame(vigila);}
+async function iniciar(u,p){D=await abrir(u,p);cfg=config();previo=null;requestAnimationFrame(vigila);const w=()=>{if(window.PASEO){pintaTotal(false)}else setTimeout(w,200)};w();}
 let g=null;try{g=JSON.parse(sessionStorage.getItem('inv_acceso')||localStorage.getItem('inv_acceso')||'null')}catch(e){}
 function login(){if(document.getElementById('cz-log'))return;const l=document.createElement('div');l.id='cz-log';
   l.innerHTML='<form><b style="color:#15803d">💼 Cotizar en el paseo</b><p style="font-size:12px;color:#566">Entra con el usuario de administración para ver los costos.</p><label>Usuario<input id="cz-u" autocomplete="username"></label><label>Contraseña<input id="cz-p" type="password" autocomplete="current-password"></label><label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-bottom:8px"><input type="checkbox" id="cz-r" style="width:auto;margin:0"> Recordar en este equipo</label><button>Entrar</button><p id="cz-e" style="color:#c0262d;font-size:12px;height:14px"></p><a href="#" id="cz-x" style="font-size:12px;color:#566">Cancelar</a></form>';
