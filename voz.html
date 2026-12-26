@@ -232,7 +232,7 @@ const na=()=>{const k=courts[cancha],v=k?.state?.na??k?.assign?.na;return v==1};
 const previsto=()=>{const st=real(); if(!st)return null; if(esDemo()||!cola.length)return st;
   if(cola.some(x=>x.cmd==='undo')) return cola[cola.length-1].fin||st;
   return correr(st,cola.map(x=>x.cmd),na())};
-const campoSaque=st=>[st?.saca,st?.srv,st?.sv].find(x=>x===0||x===1);
+const campoSaque=st=>soloJuegos(st)?undefined:[st?.saca,st?.srv,st?.sv].find(x=>x===0||x===1);
 function s0(){ const st=real(), r=campoSaque(st); if(r!==undefined){ return [0,1].find(x=>quienSaca(st,x)===r) } return +ls.get('voz_s0_'+cancha,0) }
 const noms=st=>[st.a||courts[cancha]?.assign?.a||'A',st.b||courts[cancha]?.assign?.b||'B'];
 const enLinea=()=>esDemo()||(courts[cancha]?.ts&&Date.now()+skew-courts[cancha].ts<75000);
@@ -264,6 +264,7 @@ async function mandar(cmds,fin){
   if(esDemo()){ for(const c of cmds){ if(c==='undo'){ if(demo.length>1)demo.pop() } else demo.push(sumar(real(),+c[1],false)); anotar() } pintar(); return }
   if(enviando){ $('que').textContent='Espera: todavía se está enviando el cambio anterior.'; return }
   if(!cfg().key){ $('que').textContent='Falta la llave de administrador.'; pintar(); return }
+  if(!enLinea()){ $('que').textContent='El marcador está apagado o sin señal; no mandé nada.'; return }
   enviando=true; const id=cancha; pintar();
   try{ for(const c of cmds){
       const r=await fetch(cfg().url+'/api/cmd/'+id,{method:'POST',headers:{'content-type':'application/json','x-admin-key':cfg().key},body:JSON.stringify({cmd:c})});
@@ -324,7 +325,7 @@ $('mA').onclick=()=>ejecutar({cmds:['p0'],msg:'+ A'}); $('mB').onclick=()=>ejecu
 $('fTxt').onsubmit=e=>{ e.preventDefault(); const v=$('esc').value; if(v.trim()) oir(v,true); $('esc').select() };
 $('fLlave').onsubmit=e=>{ e.preventDefault(); const v=$('llave').value.trim(); if(!v)return; let c={}; try{c=JSON.parse(ls.get('marc_cfg','{}'))}catch(x){} c.key=v; ls.set('marc_cfg',JSON.stringify(c)); $('llave').value=''; errMsg=''; pintar() };
 [0,1].forEach(j=>$('s'+j).onclick=()=>{ const st=previsto(); if(!st)return;
-  if(campoSaque(real())!==undefined){ if(!soloJuegos(st)) mandar(['srv'+j]); return }
+  if(campoSaque(real())!==undefined){ mandar(['srv'+j]); return }
   ls.set('voz_s0_'+cancha,[0,1].find(x=>quienSaca(st,x)===j)); pintar() });
 $('oSaque').checked=ls.get('voz_saque','1')==='1'; $('oClave').checked=ls.get('voz_clave','0')==='1';
 $('oSaque').onchange=e=>ls.set('voz_saque',e.target.checked?1:0); $('oClave').onchange=e=>ls.set('voz_clave',e.target.checked?1:0);
