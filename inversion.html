@@ -91,6 +91,16 @@ body.incrustado header{display:none}
   </div>
 </section>
 
+
+<section class="bg-white rounded-lg shadow-md p-4">
+  <h2 class="text-xl font-bold text-green-800">💰 Negocio: precio, financiamiento y utilidad</h2>
+  <p class="text-sm text-gray-600 mb-3">Para el club del cálculo rápido (<b id="nClub"></b>). Cifras de ejemplo antes de impuestos de venta; revísalas con un contador.</p>
+  <div class="grid md:grid-cols-2 gap-4 text-sm">
+    <div><table class="w-full"><tbody id="nIn"></tbody></table></div>
+    <div><table class="w-full"><tbody id="nOut"></tbody></table></div>
+  </div>
+</section>
+
 <section class="bg-white rounded-lg shadow-md p-4">
   <h2 class="text-xl font-bold text-green-800">1. Qué lleva cada club</h2>
   <p class="text-sm text-gray-600 mb-3">Escribe cuántos equipos de cada modelo van por cancha de tenis, por cancha de pádel y por club. El costo de cada modelo sale de los precios de las piezas (sección 3) y la inversión de todos los clubes se recalcula al momento.</p>
@@ -233,7 +243,7 @@ function pintaPreciosCalc(){document.querySelectorAll('#precios tr').forEach(tr=
     Object.entries(m.bom).map(([id,n])=>`<li class="flex justify-between"><span>${n} × ${esc(nom[id])}</span><span class="num">${fmt(n*precio(id))}</span></li>`).join('')+
     `<li class="flex justify-between border-t mt-1 pt-1"><span>Carcasa ${m.m.join('×')} cm (${k.acr.toFixed(2)} m² acrílico, ${k.per.toFixed(2)} m perfil, herrajes)</span><span class="num">${fmt(c.carc)}</span></li></ul></div>`;}).join('');}
 function ponPrecio(id,i,v){S.pr[id][i]=v===''?null:Math.max(0,+v);cambio(true);}
-function cambio(precios){guardar();pintaTotalesConfig();pintaClubes();rapido();if(precios)pintaPreciosCalc();}
+function cambio(precios){guardar();pintaTotalesConfig();pintaClubes();rapido();if(precios)pintaPreciosCalc();negocio();}
 function ponEstado(e){estado=e;sel=null;rClubSel=null;ultimo=null;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));pintaCiudades();llenaClubesRapido();pintaClubes();rapido();}
 function todo(){pintaConfig();pintaTotalesConfig();pintaPrecios();ponEstado(estado);}
 $('instal').oninput=e=>{S.instal=Math.max(0,+e.target.value||0);cambio(true)};
@@ -264,7 +274,7 @@ function rapido(){if(!S||!$('rClub')._L)return;const club=clubRapido(),u=porUnid
   if(ultimo==null)$('rDelta').innerHTML='';
   ultimo=r.total;
   const c=costos(),q=k=>MODELOS.filter(m=>S.q[m.id][k]>0).map(m=>`${S.q[m.id][k]} ${m.n}`).join(' + ')||'nada';
-  $('rDet').innerHTML=`${club.t} canchas de tenis × ${fmt(u.t)} (${q('t')})<br>${club.p} canchas de pádel × ${fmt(u.p)} (${q('p')})<br>Pantalla del club: ${fmt(u.c)} (${q('c')})<br><b>${r.eq} equipos</b>`;
+  negocio();$('rDet').innerHTML=`${club.t} canchas de tenis × ${fmt(u.t)} (${q('t')})<br>${club.p} canchas de pádel × ${fmt(u.p)} (${q('p')})<br>Pantalla del club: ${fmt(u.c)} (${q('c')})<br><b>${r.eq} equipos</b>`;
   // comparación
   const k=$('rCmp').value,act=slot(k),n=act==='mix'||!act.n?1:act.n,orig=JSON.parse(JSON.stringify(S.q));
   const alt=[{id:'',n:'Ninguno'}].concat(MODELOS.map(m=>({id:m.id,n:m.n+' · '+m.k}))).map(o=>{ponSlot(k,o.id,n);const v=inversion(club,porUnidad()).total;S.q=JSON.parse(JSON.stringify(orig));return Object.assign(o,{v})});
@@ -272,6 +282,26 @@ function rapido(){if(!S||!$('rClub')._L)return;const club=clubRapido(),u=porUnid
   $('rComp').innerHTML=alt.map(a=>{const es=act!=='mix'&&act.id===a.id,dd=a.v-r.total;
     return `<button onclick="$('rM_${k}').value='${a.id}';cambiaSlot('${k}')" class="w-full text-left flex items-center gap-2 text-sm rounded px-2 py-1 ${es?'bg-green-100 ring-2 ring-green-700':'hover:bg-gray-50'}"><span class="w-48 shrink-0 truncate">${esc(a.n)}</span><span class="flex-1 h-4 bg-gray-100 rounded overflow-hidden"><span class="block h-4 ${es?'bg-green-700':'bg-green-400'}" style="width:${(a.v/mx*100).toFixed(1)}%"></span></span><span class="w-24 text-right num font-bold">${fmt0(a.v)}</span><span class="w-24 text-right num text-xs ${dd>0?'text-red-600':dd<0?'text-green-700':'text-gray-400'}">${es?'actual':(dd>0?'+':'−')+fmt0(Math.abs(dd))}</span></button>`;}).join('');
 }
+
+// ---- Negocio ----
+const NEG0={margen:60,eng:20,plazo:36,tasaC:24,banco:70,tasaB:17.66,aper:2,plazoB:36,com:8,fund:60,isr:30,clubes:10};
+let N=(()=>{try{return Object.assign({},NEG0,JSON.parse(localStorage.getItem('negocio_v1')||'{}'))}catch(e){return {...NEG0}}})();
+const NL=[['margen','Margen sobre costo','%'],['eng','Enganche del club','%'],['plazo','Plazo para el club','meses'],['tasaC','Tasa anual al club','%'],['banco','Parte que financia el banco','%'],['tasaB','Tasa anual del banco','%'],['aper','Comisión por apertura','%'],['plazoB','Plazo del banco','meses'],['com','Comisión del vendedor','% precio'],['fund','Socios fundadores','% utilidad'],['isr','ISR estimado','%'],['clubes','Clubes así en un año','']];
+const pmt=(r,n,p)=>n<=0?0:r===0?p/n:p*r/(1-Math.pow(1+r,-n));
+function pintaNegIn(){$('nIn').innerHTML=NL.map(([k,t,u])=>`<tr class="border-t"><td>${t}</td><td class="num"><input type="number" step="any" min="0" value="${N[k]}" oninput="N.${k}=Math.max(0,+this.value||0);try{localStorage.setItem('negocio_v1',JSON.stringify(N))}catch(e){};negocio()"> <span class="text-xs text-gray-500">${u}</span></td></tr>`).join('')+'<tr><td colspan="2"><button onclick="N={...NEG0};try{localStorage.removeItem(\'negocio_v1\')}catch(e){};pintaNegIn();negocio()" class="mt-2 text-xs bg-gray-200 px-2 py-1 rounded font-bold">↺ Valores iniciales</button></td></tr>';}
+function negocio(){if(!S||!$('rClub')._L)return;const c=$('rClub')._L[+$('rClub').value];$('nClub').textContent=c?c.n:'club a la medida';
+  const costo=inversion(clubRapido(),porUnidad()).total,precio=costo*(1+N.margen/100),eng=precio*N.eng/100,men=pmt(N.tasaC/1200,N.plazo,precio-eng);
+  const cred=costo*N.banco/100,pb=pmt(N.tasaB/1200,N.plazoB,cred),inte=pb*N.plazoB-cred,aper=cred*N.aper/100,cap=costo-cred+aper,com=precio*N.com/100;
+  const ing=eng+men*N.plazo,uai=ing-costo-inte-aper-com,isr=Math.max(0,uai)*N.isr/100,un=uai-isr;
+  let acc=eng-com-cap,mes=acc>=0?0:null;for(let m=1;m<=120&&mes==null;m++){acc+=(m<=N.plazo?men:0)-(m<=N.plazoB?pb:0);if(acc>=0)mes=m}
+  const row=(t,v,b,cl)=>`<tr class="border-t ${b?'font-bold':''}"><td>${t}</td><td class="num ${cl||''}">${v}</td></tr>`;
+  $('nOut').innerHTML=row('Costo de los marcadores',fmt0(costo))+row('Precio de venta al club',fmt0(precio),1)+row('Enganche',fmt0(eng))+row(`Mensualidad del club (${N.plazo} meses)`,fmt0(men),1)+
+   row('Crédito del banco',fmt0(cred))+row(`Pago mensual al banco (${N.plazoB} meses)`,fmt0(pb))+row('Capital que ponen los socios',fmt0(cap),1)+
+   row('Intereses + apertura del banco',fmt0(inte+aper))+row('Comisión del vendedor',fmt0(com))+row('Utilidad antes de impuestos',fmt0(uai))+
+   row('Utilidad neta por club',fmt0(un),1,'text-green-800 text-base')+row('Margen neto sobre ingresos',(ing?un/ing*100:0).toFixed(1)+'%')+
+   row(`Socios fundadores (${N.fund}%)`,fmt0(un*N.fund/100))+row(`Socios temporales e inversionistas (${100-N.fund}%)`,fmt0(un*(100-N.fund)/100))+
+   row('Flujo mensual (mensualidad − banco)',fmt0(men-pb))+row('Se recupera el capital en',mes==null?'más de 10 años':mes===0?'el enganche':'el mes '+mes,1)+
+   row(`Utilidad neta en un año (${N.clubes} clubes)`,fmt0(un*N.clubes),1,'text-green-800')+row(`Capital necesario en un año`,fmt0(cap*N.clubes));}
 // ---- Acceso cifrado (PBKDF2 + AES-GCM) ----
 const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function abrir(usuario,clave){
@@ -279,7 +309,7 @@ async function abrir(usuario,clave){
   const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(CIFRADO.salt),iterations:CIFRADO.it,hash:'SHA-256'},mat,{name:'AES-GCM',length:256},false,['decrypt']);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(CIFRADO.iv)},k,b64(CIFRADO.ct));
   return JSON.parse(new TextDecoder().decode(pt));}
-function arrancar(d){PIEZAS0=d.PIEZAS0;MODELOS=d.MODELOS;S=cargar();$('acceso').style.display='none';todo();pintaSlots();}
+function arrancar(d){PIEZAS0=d.PIEZAS0;MODELOS=d.MODELOS;S=cargar();$('acceso').style.display='none';pintaNegIn();todo();pintaSlots();negocio();}
 $('fAcceso').onsubmit=async e=>{e.preventDefault();$('aE').textContent='Abriendo…';
   try{const u=$('aU').value,p=$('aP').value,d=await abrir(u,p);
     try{(($('aR').checked)?localStorage:sessionStorage).setItem('inv_acceso',JSON.stringify([u,p]))}catch(x){}
