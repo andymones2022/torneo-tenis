@@ -69,9 +69,14 @@ function vigila(){requestAnimationFrame(vigila);if(!D||!window.PASEO)return;
   if(k!==clave){clave=k;if(P.mode==='tour'&&P.playing)P.setPlay(false);pregunta(n)}}
 async function iniciar(u,p){D=await abrir(u,p);cfg=config();previo=null;requestAnimationFrame(vigila);}
 let g=null;try{g=JSON.parse(sessionStorage.getItem('inv_acceso')||localStorage.getItem('inv_acceso')||'null')}catch(e){}
-if(g)iniciar(g[0],g[1]).catch(()=>{});
-else if(/[?&]cotizar\b/.test(location.search)){const l=document.createElement('div');l.id='cz-log';
-  l.innerHTML='<form><b style="color:#15803d">💼 Cotizar en el paseo</b><p style="font-size:12px;color:#566">Entra con el usuario de administración para ver los costos.</p><label>Usuario<input id="cz-u" autocomplete="username"></label><label>Contraseña<input id="cz-p" type="password" autocomplete="current-password"></label><button>Entrar</button><p id="cz-e" style="color:#c0262d;font-size:12px;height:14px"></p></form>';
-  st.appendChild(l);l.querySelector('form').onsubmit=async e=>{e.preventDefault();const u=document.getElementById('cz-u').value,p=document.getElementById('cz-p').value;
-    try{await iniciar(u,p);try{sessionStorage.setItem('inv_acceso',JSON.stringify([u,p]))}catch(x){}l.remove()}catch(x){document.getElementById('cz-e').textContent='Usuario o contraseña incorrectos.'}}}
+function login(){if(document.getElementById('cz-log'))return;const l=document.createElement('div');l.id='cz-log';
+  l.innerHTML='<form><b style="color:#15803d">💼 Cotizar en el paseo</b><p style="font-size:12px;color:#566">Entra con el usuario de administración para ver los costos.</p><label>Usuario<input id="cz-u" autocomplete="username"></label><label>Contraseña<input id="cz-p" type="password" autocomplete="current-password"></label><label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-bottom:8px"><input type="checkbox" id="cz-r" style="width:auto;margin:0"> Recordar en este equipo</label><button>Entrar</button><p id="cz-e" style="color:#c0262d;font-size:12px;height:14px"></p><a href="#" id="cz-x" style="font-size:12px;color:#566">Cancelar</a></form>';
+  st.appendChild(l);document.getElementById('cz-x').onclick=e=>{e.preventDefault();l.remove()};
+  l.querySelector('form').onsubmit=async e=>{e.preventDefault();const u=document.getElementById('cz-u').value,p=document.getElementById('cz-p').value;
+    try{await iniciar(u,p);try{(document.getElementById('cz-r').checked?localStorage:sessionStorage).setItem('inv_acceso',JSON.stringify([u,p]))}catch(x){}l.remove();bt.remove()}catch(x){document.getElementById('cz-e').textContent='Usuario o contraseña incorrectos.'}}}
+const bt=document.createElement('button');bt.id='cz-bt';bt.title='Cotizar marcadores (administración)';bt.textContent='💼';
+bt.style.cssText='position:absolute;z-index:19;left:12px;bottom:12px;width:34px;height:34px;border:0;border-radius:50%;background:#fffc;box-shadow:0 2px 8px #0003;cursor:pointer;font-size:16px;opacity:.75';
+bt.onclick=login;
+if(g)iniciar(g[0],g[1]).catch(()=>{st.appendChild(bt)});
+else{st.appendChild(bt);if(/[?&]cotizar\b/.test(location.search))login();}
 })();
