@@ -3042,7 +3042,7 @@ function renderRegistro() {
                 <div><label class="text-xs font-bold text-gray-700">Contacto para temas de privacidad (se muestra en el aviso del formulario)</label>
                     <input id="reg_contacto" class="field text-sm" maxlength="200" value="${esc(perf.contacto)}" placeholder="Ej. Club Britania · direccion@club.mx · 442 000 0000">
                     <div class="text-xs text-gray-500 mt-1">Aquí el jugador sabrá a quién pedir que corrijan o borren sus datos.</div></div>
-                <div class="mt-4 pt-3 border-t"><div class="text-sm font-bold text-gray-700">QR general de inscripciones a torneos</div><div class="text-xs text-gray-500 mb-1">Un solo cartel permanente: abre la lista de torneos con inscripciones abiertas. Cada torneo además tiene su propio QR en la pestaña Torneos.</div><button id="reg_qr2" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-xs font-bold">Ver / imprimir QR de torneos</button></div>
+                <div class="mt-4 pt-3 border-t"><div class="text-sm font-bold text-gray-700">Registro en los otros estados</div><div class="text-xs text-gray-500 mb-1">Los jugadores de Jalisco y Querétaro se registran en su sitio; sus solicitudes llegan aquí mismo (marcadas con su estado) y reciben número del mismo padrón.</div><div class="flex flex-wrap gap-2 mb-2"><a href="https://tenisjal.com/registro.html" target="_blank" rel="noopener" class="bg-orange-100 text-orange-800 px-3 py-1 rounded text-xs font-bold">tenisjal.com/registro.html ↗</a><a href="https://tenisqro.com/registro.html" target="_blank" rel="noopener" class="bg-purple-100 text-purple-800 px-3 py-1 rounded text-xs font-bold">tenisqro.com/registro.html ↗</a></div></div><div class="mt-4 pt-3 border-t"><div class="text-sm font-bold text-gray-700">QR general de inscripciones a torneos</div><div class="text-xs text-gray-500 mb-1">Un solo cartel permanente: abre la lista de torneos con inscripciones abiertas. Cada torneo además tiene su propio QR en la pestaña Torneos.</div><button id="reg_qr2" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-xs font-bold">Ver / imprimir QR de torneos</button></div>
             </div></div></div>`;
 }
 
@@ -3053,11 +3053,12 @@ function renderSolicitudes() {
     let keys = Object.keys(perf.sol || {}).sort((a, b) => (perf.sol[b].ts || 0) - (perf.sol[a].ts || 0));
     let cartas = keys.map(k => {
         let sl = perf.sol[k], e = edadDe(sl.nac), menor = e !== '' && e < 18, mini = imgOk(sl.fr);
+        let edo = /,\s*Jal\.?$/i.test(sl.ciudad || '') ? ['Jalisco', 'bg-orange-100 text-orange-800'] : /,\s*Qro\.?$/i.test(sl.ciudad || '') ? ['Querétaro', 'bg-purple-100 text-purple-800'] : null;
         let dup = Object.keys(perf.meta).find(i => normN(perf.meta[i].nombre) === normN(sl.nombre) && (perf.meta[i].nac || '') === (sl.nac || ''));
         return `<div class="border rounded-lg p-3 bg-gray-50 flex gap-3 items-start">
             <div class="shrink-0 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center text-gray-400 text-2xl" style="width:64px;height:64px">${mini ? `<img src="${mini}" style="width:64px;height:64px;object-fit:cover">` : '👤'}</div>
             <div class="min-w-0 text-sm flex-1">
-                <div class="font-bold text-gray-800 break-words">${esc(sl.nombre)}</div>
+                <div class="font-bold text-gray-800 break-words">${esc(sl.nombre)}${edo ? ` <span class="text-xs font-bold rounded px-1 ${edo[1]}" title="Llegó por el registro de ${edo[0]}">${edo[0]}</span>` : ''}</div>
                 <div class="text-xs text-gray-600">${e !== '' ? e + ' años' : ''}${menor ? ' <span class="bg-amber-100 text-amber-800 rounded px-1 font-bold">menor de edad</span>' : ''} · ${esc(sl.ciudad || 'sin ciudad')} · ${sl.socio === false ? 'Libre' : esc(sl.club || 'club sin indicar')}</div>
                 <div class="text-xs text-gray-500">${sl.tel ? '📱 ' + esc(sl.tel) : ''} ${sl.email ? '✉️ ' + esc(sl.email) : ''}</div>
                 ${sl.pre ? `<div class="text-xs mt-1 bg-blue-50 text-blue-800 rounded px-2 py-1">Pidió inscripción: ${esc(sl.pre)}</div>` : ''}
