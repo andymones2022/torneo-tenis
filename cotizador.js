@@ -28,7 +28,7 @@ const css=document.createElement('style');css.textContent=`
 #cz-ask{left:50%;bottom:16px;transform:translateX(-50%);padding:12px 14px;width:min(420px,92%)}
 #cz-ask b{color:#15803d}#cz-ask .f{display:flex;gap:8px;margin-top:10px}
 #cz-ask button{flex:1;border:0;border-radius:8px;padding:10px;font-weight:700;cursor:pointer;font-size:14px}
-#cz-no{background:#e5e7eb;color:#1f2937}#cz-si{background:#15803d;color:#fff}
+#cz-no{background:#e5e7eb!important;color:#1f2937}#cz-si,#cz-ma{background:#15803d;color:#fff}#cz-ma{background:#166534}
 #cz-tot{left:12px;top:56px;padding:10px 12px;min-width:210px}
 #cz-tot .v{font-size:24px;font-weight:800;color:#15803d}#cz-tot .d{font-weight:700;font-size:13px}
 #cz-tot small{display:block;color:#566;font-size:12px;margin-top:2px}
@@ -54,7 +54,7 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 const st=document.getElementById('stage');
 const ask=document.createElement('div');ask.id='cz-ask';ask.hidden=true;
-ask.innerHTML='<div>🔧 <b>¿Quiere cambiar el modelo de marcador?</b></div><div id="cz-q" style="margin-top:4px;color:#455"></div><div class="f"><button id="cz-no">Seguir caminando</button><button id="cz-si">Cambiar modelo ▶</button></div><div class="f2"><button type="button" id="cz-ant2">◀ Marcador anterior</button><button type="button" id="cz-sig2">Siguiente marcador ▶</button></div><div style="margin-top:6px;font-size:12px;color:#667">También con el botón derecho del ratón o la flecha →</div>';
+ask.innerHTML='<div>🔧 <b>¿Quiere cambiar el modelo de marcador?</b></div><div id="cz-q" style="margin-top:4px;color:#455"></div><div class="f"><button type="button" id="cz-ma">◀ Modelo anterior</button><button id="cz-si">Modelo siguiente ▶</button></div><div class="f2"><button type="button" id="cz-ant2">◀ Marcador anterior</button><button id="cz-no">Seguir caminando</button><button type="button" id="cz-sig2">Siguiente marcador ▶</button></div><div style="margin-top:6px;font-size:12px;color:#667">Teclas ← y → para cambiar de modelo; clic derecho = siguiente</div>';
 const tot=document.createElement('div');tot.id='cz-tot';tot.hidden=true;
 tot.innerHTML='<div style="font-size:12px;color:#566">💼 Costo total del club</div><div class="v" id="cz-v"></div><div class="d" id="cz-d"></div><small id="cz-s"></small><div id="cz-nav"><button type="button" id="cz-ant" title="Ir al marcador anterior">◀ Anterior</button><button type="button" id="cz-sig" title="Ir al siguiente marcador">Siguiente ▶</button></div><button id="cz-tab" title="Pasa el ratón por este recuadro o mantén presionado para ver el desglose; un clic lo deja fijo">📊 Desglose de la inversión ›</button>';
 st.appendChild(ask);st.appendChild(tot);
@@ -79,7 +79,7 @@ function pintaPanel(){if(!D)return;const g={};P.C.forEach(c=>{g[c.md]=(g[c.md]||
   const tr=(a,b,k)=>`<tr class="${k||''}"><td>${a}</td><td class="n">${b}</td></tr>`,nom=document.title.split('·')[0].replace(/^Canchas\s+/,'').trim();
   const cols=['#15803d','#f59e0b','#0ea5e9','#9ca3af','#dc2626'],seg=[[t,'Marcadores (materiales)'],[n.inte+n.aper,'Banco: intereses y apertura'],[n.com,`Vendedor (${n.N.com}%)`],[n.uai-n.un,`ISR estimado (${n.N.isr}%)`],[n.un,'Utilidad neta']],tot2=seg.reduce((a,x)=>a+Math.max(0,x[0]),0)||1;
   pan.innerHTML=`<div class="cab"><b style="font-size:14px">📊 ${nom}</b><span><button id="cz-pin" title="Fijar o soltar">${fijo?'📌 Fijo':'📌 Fijar'}</button><button id="cz-x" title="Cerrar">✕</button></span></div>`+
-  `<h3>1. Equipo a instalar</h3><table>`+Object.entries(g).map(([k,q])=>tr(`${q} × ${P.MD[k].t}`,fmt(q*costo(k)))).join('')+(pc.n?tr(`${pc.n} × pantalla del club`,fmt(pc.t)):'')+tr('Inversión en marcadores',fmt(t),'g')+`</table>`+
+  `<h3>1. Equipo a instalar</h3><table>`+Object.entries(g).map(([k,q])=>tr(`${q} × ${P.MD[k].t}`,fmt(q*costo(k)))).join('')+(pc.n?tr(`${pc.n} × pantalla del club`,fmt(pc.t)):'')+(serie(1)?tr('Números de serie',serie(1)+' a '+serie(P.C.length)):'')+tr('Inversión en marcadores',fmt(t),'g')+`</table>`+
   `<h3>2. Venta al club</h3><table>`+tr(`Precio de venta (margen ${n.N.margen}%)`,fmt(n.precio),'b')+tr(`Enganche ${n.N.eng}%`,fmt(n.eng))+tr(`${n.N.plazo} mensualidades al ${n.N.tasaC}% anual`,fmt(n.men)+'/mes')+tr('Total que paga el club',fmt(n.ing),'b')+`</table>`+
   `<h3>3. Cómo se financia</h3><table>`+tr(`Crédito del banco (${n.N.banco}% al ${n.N.tasaB}%)`,fmt(n.cred))+tr(`Pago al banco, ${n.N.plazoB} meses`,fmt(n.pb)+'/mes')+tr('Capital que ponen los socios',fmt(n.cap),'b')+tr('Flujo mensual libre',fmt(n.men-n.pb))+tr('Se recupera el capital',n.mes==null?'más de 10 años':n.mes===0?'con el enganche':'en el mes '+n.mes,'b')+`</table>`+
   `<h3>4. A dónde va cada peso</h3><div id="cz-bar">`+seg.map((x,i)=>`<span style="width:${Math.max(0,x[0])/tot2*100}%;background:${cols[i]}" title="${x[1]}"></span>`).join('')+`</div><table>`+
@@ -110,16 +110,38 @@ function irMarcador(dir){if(!window.PASEO||!P.jump)return;
 ['cz-ant','cz-ant2'].forEach(id=>document.getElementById(id).onclick=e=>{e.stopPropagation();irMarcador(-1)});
 ['cz-sig','cz-sig2'].forEach(id=>document.getElementById(id).onclick=e=>{e.stopPropagation();irMarcador(1)});
 
-function pregunta(n){actual=n;const c=P.C[n-1];document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)} · modelo actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;ask.hidden=false;pintaTotal(false);}
+// ---- Placa en la tapa de cada marcador: número de cancha (+ número de serie con sesión de administrador) ----
+const SERIE0={"mich/britania": 1, "mich/tresmarias": 15, "mich/campestre": 39, "mich/erandeni": 51, "mich/huertas": 61, "mich/altozano": 68, "mich/futurama": 76, "mich/campestrezamora": 91, "mich/ejercito": 99, "mich/raquetasol": 105, "mich/lopezrayon": 110, "mich/lasalle": 114, "mich/casamata": 117, "mich/felixireta": 120, "mich/ivalladolid": 122, "mich/aguilas": 124, "mich/crunvaq": 126, "mich/lccfe": 128, "mich/lcfidelac": 130, "mich/apatzingan": 132, "jal/chapalita": 134, "jal/colomos": 156, "jal/gcc": 178, "jal/hsj": 199, "jal/monteverde": 216, "jal/valle": 228, "jal/sanjavier": 244, "jal/anita": 260, "jal/colina": 273, "jal/panam": 284, "jal/provi": 294, "jal/pinos": 306, "jal/canadas": 314, "jal/municipal": 325, "jal/bancario": 335, "jal/atlascc": 343, "jal/hreal": 348, "qro/cima": 351, "qro/loma": 370, "qro/britania": 386, "qro/campestreq": 398, "qro/casablanca": 411, "qro/campanario": 423, "qro/regency": 434, "qro/parque": 442};
+const EDO=/tenisjal\./.test(location.hostname)||/\/jal\//.test(location.pathname)?'jal':/tenisqro\./.test(location.hostname)||/\/qro\//.test(location.pathname)?'qro':'mich';
+const PID=(location.pathname.match(/paseo-([a-z0-9]+)\.html/)||[])[1]||'';
+const S0=SERIE0[EDO+'/'+PID];
+function serie(n){return S0?'NS'+String(S0+n-1).padStart(5,'0'):''}
+function texPlaca(c,adm){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');
+  x.fillStyle='#16181b';x.fillRect(0,0,512,128);x.strokeStyle='#3a3f45';x.lineWidth=6;x.strokeRect(3,3,506,122);
+  const ns=adm?serie(c.n):'';x.fillStyle='#ffffff';x.textAlign='center';x.textBaseline='middle';
+  x.font='800 '+(ns?60:72)+'px Arial, sans-serif';x.fillText((c.p?'PÁDEL ':'CANCHA ')+c.n,256,ns?50:66);
+  if(ns){x.font='700 30px "Courier New", monospace';x.fillStyle='#ffb347';x.fillText(ns,256,104)}
+  const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t}
+function ponPlaca(c){const adm=!!D,b=c.bd;if(!b||!window.THREE)return;const u=b.userData;if(u.czP&&u.czA===adm)return;
+  [u.czP,u.czB].forEach(o=>{if(!o)return;b.remove(o);o.geometry.dispose();if(o.material.map)o.material.map.dispose();o.material.dispose()});
+  const m=P.MD[c.md]||{w:.34,h:.1,d:.09},d=m.d||.09,pw=Math.min(m.w*.9,.36),ph=pw/4,inc=.5;
+  const base=new THREE.Mesh(new THREE.BoxGeometry(pw+.012,.012,d*.9),new THREE.MeshLambertMaterial({color:0x1d1f22}));base.position.set(0,m.h/2+.006,0);
+  const me=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:texPlaca(c,adm)}));
+  me.position.set(0,m.h/2+.012+Math.cos(inc)*ph/2,-Math.sin(inc)*ph/2+d*.25);me.rotation.x=-inc;
+  b.add(base);b.add(me);u.czP=me;u.czB=base;u.czA=adm;}
+function placas(){requestAnimationFrame(placas);if(!window.PASEO||!P.C)return;P.C.forEach(c=>{if(c.bd&&(!c.bd.userData.czP||c.bd.userData.czA!==!!D))ponPlaca(c)})}
+requestAnimationFrame(placas);
+
+function pregunta(n){actual=n;const c=P.C[n-1];document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · modelo actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;ask.hidden=false;pintaTotal(false);}
 function cerrar(){ask.hidden=true;}
-function cambiar(){if(!actual)return;const c=P.C[actual-1],i=ORDEN.indexOf(c.md),sig=ORDEN[(i+1)%ORDEN.length];P.setModel([actual],{md:sig});
-  document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)} · modelo actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;pintaTotal(true);}
-document.getElementById('cz-si').onclick=cambiar;
+function cambiar(dir){dir=dir===-1?-1:1;if(!actual)return;const c=P.C[actual-1],i=ORDEN.indexOf(c.md),sig=ORDEN[(i+dir+ORDEN.length)%ORDEN.length];P.setModel([actual],{md:sig});
+  document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · modelo actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;pintaTotal(true);}
+document.getElementById('cz-si').onclick=()=>cambiar(1);document.getElementById('cz-ma').onclick=()=>cambiar(-1);
 document.getElementById('cz-no').onclick=()=>{cerrar();if(P.mode==='tour'){if(P.hold>0)P.hold=Math.min(P.hold,.3);P.setPlay(true)}};
-st.addEventListener('contextmenu',e=>{if(!ask.hidden){e.preventDefault();cambiar()}});
+st.addEventListener('contextmenu',e=>{if(!ask.hidden){e.preventDefault();cambiar(1)}});
 document.addEventListener('change',()=>{if(D&&previo!=null)setTimeout(()=>pintaTotal(true),0)});
 document.addEventListener('click',e=>{if(D&&previo!=null&&e.target.id==='all')setTimeout(()=>pintaTotal(true),0)});
-addEventListener('keydown',e=>{if(!ask.hidden&&e.code==='ArrowRight'&&P.mode!=='free'){e.preventDefault();cambiar()}});
+addEventListener('keydown',e=>{if(!ask.hidden&&(e.code==='ArrowRight'||e.code==='ArrowLeft')&&P.mode!=='free'){e.preventDefault();cambiar(e.code==='ArrowLeft'?-1:1)}});
 
 function vigila(){requestAnimationFrame(vigila);if(!D||!window.PASEO)return;
   let n=0,k='';
