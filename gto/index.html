@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tenis Guanajuato · Paseo virtual por las canchas</title>
+<meta name="description" content="Recorre en 3D las canchas de tenis y pádel de los clubes de Guanajuato: 13 clubes y 76 canchas de tenis, con marcadores LED.">
+<meta name="theme-color" content="#15803d">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background-color:#f3f4f6}</style>
+</head>
+<body class="min-h-screen">
+<header class="bg-white shadow-sm">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div><h1 class="text-2xl md:text-3xl font-bold text-green-800">🎾 Tenis Guanajuato</h1>
+      <p class="text-sm text-gray-600">Paseo virtual por las canchas de los clubes de Guanajuato</p></div>
+    <nav class="flex flex-wrap gap-2 text-sm">
+      <a href="../cdmx/" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis CDMX</a>
+      <a href="../edomex/" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis Edomex</a>
+      <a href="https://tenisjal.com" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis Jalisco</a>
+      <a href="https://tenisqro.com" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold">Tenis Querétaro</a>
+      <a href="../" target="_top" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded font-bold">Tenis Michoacán</a>
+      <a id="btnRegistro" href="registro.html" class="bg-green-700 hover:bg-green-800 text-white px-3 py-1.5 rounded font-bold" title="Da de alta tu perfil de jugador">📝 Registro de jugador</a>
+      <a id="btnInversion" href="../inversion.html?estado=gto" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-bold" title="Inversión por club y negocio (requiere usuario y contraseña)">💼 Inversión</a>
+    </nav>
+  </div>
+</header>
+<main class="max-w-6xl mx-auto px-4 py-4">
+  <section class="bg-white rounded-lg shadow-md p-4">
+    <h2 class="text-xl font-bold text-green-800">🎾 Paseo virtual · Clubes de Guanajuato</h2>
+    <p class="text-sm text-gray-600 mb-3">13 clubes y 76 canchas de tenis. Elige uno para recorrerlo.</p>
+    <p class="text-xs text-gray-500 mb-3">Sección temporal de tenismich.com mientras se abre su sitio propio. Las canchas vienen de OpenStreetMap, donde se trazaron sobre fotos satelitales. En Guanajuato el mapa tiene pocas canchas trazadas: faltan clubes importantes de León, Irapuato, Celaya y Guanajuato capital, como el Club Campestre de León. Algunas canchas venían trazadas como un solo contorno y se dividieron según sus medidas.</p>
+    <div id="clubes" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-3"></div>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <span id="aviso" class="text-sm text-gray-600">Marcadores de ejemplo: este club todavía no tiene marcadores físicos conectados.</span>
+      <a id="completa" href="#" target="_blank" rel="noopener" class="bg-green-700 hover:bg-green-800 text-white text-sm font-bold px-4 py-2 rounded">Abrir en página completa</a>
+    </div>
+    <iframe id="vista" title="Paseo virtual" class="w-full rounded-lg border border-gray-300" style="display:block;width:100%;height:85vh;min-height:520px"></iframe>
+  </section>
+  <p class="text-xs text-gray-500 mt-4 mb-6">Modelos no oficiales: la posición de las canchas se midió sobre la vista satelital y puede variar un par de metros; la numeración de canchas es propia. Cada recorrido explica qué tan seguro es su conteo.</p>
+  <p class="text-xs text-gray-400 mb-6 text-right"><a href="../inversion.html?estado=gto" class="hover:text-green-700 hover:underline">💼 Administración · Inversión por club</a></p>
+</main>
+<script>
+const CLUBES=[{"id": "insurgentescelaya", "n": "Canchas de tenis Las Insurgentes", "t": 12, "p": 0, "c": "Celaya"}, {"id": "villasirapuato", "n": "Canchas de tenis Villas de Irapuato", "t": 10, "p": 0, "c": "Irapuato"}, {"id": "granjardin", "n": "Canchas de tenis Gran Jardín", "t": 8, "p": 0, "c": "León"}, {"id": "lomasdelsol", "n": "Canchas de tenis Lomas del Sol", "t": 7, "p": 0, "c": "León"}, {"id": "campestremoroleon", "n": "Club Campestre Moroleón", "t": 7, "p": 0, "c": "Uriangato"}, {"id": "malanquin", "n": "Club de Golf Malanquín", "t": 6, "p": 0, "c": "San Miguel de Allende"}, {"id": "bicentenario", "n": "Parque Bicentenario", "t": 5, "p": 0, "c": "San Miguel de Allende"}, {"id": "swissland", "n": "The Swissland International Institute", "t": 4, "p": 0, "c": "Celaya"}, {"id": "ducoing", "n": "Unidad Deportiva Luis H. Ducoing Gamba", "t": 4, "p": 0, "c": "San Miguel de Allende"}, {"id": "udmoroleon", "n": "Unidad Deportiva Moroleón", "t": 4, "p": 0, "c": "Moroleón"}, {"id": "santateresa", "n": "Canchas de tenis Santa Teresa", "t": 3, "p": 0, "c": "Silao"}, {"id": "quetzalli", "n": "Club Quetzalli", "t": 3, "p": 0, "c": "Celaya"}, {"id": "udsalvatierra", "n": "Unidad Deportiva Salvatierra", "t": 3, "p": 0, "c": "Salvatierra"}];
+let sel='';
+function ver(id,empuja){
+  const c=CLUBES.find(x=>x.id===id)||CLUBES[0];if(c.id===sel)return;sel=c.id;
+  const url='paseo-'+c.id+'.html?v=20261228';
+  document.getElementById('clubes').innerHTML=CLUBES.map(x=>`<button onclick="ver('${x.id}',1)" aria-pressed="${x.id===c.id}" class="text-left rounded-lg border-2 px-3 py-2 ${x.id===c.id?'border-green-700 bg-green-50':'border-gray-300 bg-white hover:border-green-500'}"><b class="block text-sm text-green-900">${x.n}</b><span class="block text-xs text-gray-600">${x.t} de tenis${x.p?' · '+x.p+' de pádel':''}</span></button>`).join('');
+  document.getElementById('vista').src=url;document.getElementById('vista').title='Paseo virtual por las canchas de '+c.n;
+  document.getElementById('completa').href=url;document.title=c.n+' · Tenis Guanajuato';
+  if(empuja)history.replaceState(null,'','#'+c.id);
+}
+ver(location.hash.slice(1));
+addEventListener('hashchange',()=>ver(location.hash.slice(1)));
+</script>
+</body>
+</html>

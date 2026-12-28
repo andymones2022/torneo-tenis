@@ -180,6 +180,7 @@
         <button id="btn_Directorio" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Directorio')" title="Clubes con canchas de tenis y pádel en todo Michoacán">📍 Canchas de Michoacán</button>
         <button id="btn_CDMX" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('CDMX')" title="Paseo virtual por los clubes de la Ciudad de México (sección temporal)">🏙️ CDMX</button>
         <button id="btn_Edomex" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Edomex')" title="Paseo virtual por los clubes del Estado de México (sección temporal)">🌋 Edomex</button>
+        <button id="btn_Gto" class="tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Gto')" title="Paseo virtual por los clubes de Guanajuato (sección temporal)">⛰️ Guanajuato</button>
         <button id="btn_Inversion" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Inversion')" title="Cuánto cuesta equipar cada club con marcadores LED, según los precios de las piezas">💼 Inversión</button>
         <button id="btn_Simulador" class="solo-admin tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Simulador')" title="Prueba escenarios y probabilidades sin tocar los datos reales">🔮 Simulador</button>
         <button id="btn_Capturistas" class="solo-admin solo-nube tab-btn px-4 py-2 text-gray-600 hover:text-green-700 transition" onclick="openTab('Capturistas')">🔐 Capturistas <span id="badge_pend" class="bg-red-600 text-white text-xs font-bold rounded-full px-2" style="display:none"></span></button>
@@ -260,6 +261,7 @@
     <div id="tab_Directorio" class="tab-content"></div>
     <div id="tab_CDMX" class="tab-content"><div class="bg-white rounded-lg shadow-md p-2"><div class="flex flex-wrap justify-between items-center gap-2 px-2 pb-2"><b class="text-green-800">🏙️ Ciudad de México · paseo virtual por los clubes</b><a href="cdmx/" target="_blank" rel="noopener" class="text-sm font-bold text-green-700 hover:underline">Abrir en página completa ↗</a></div><iframe id="vista_CDMX" title="🏙️ Ciudad de México · paseo virtual por los clubes" class="w-full rounded border border-gray-200" style="display:block;width:100%;height:92vh;min-height:640px"></iframe></div></div>
     <div id="tab_Edomex" class="tab-content"><div class="bg-white rounded-lg shadow-md p-2"><div class="flex flex-wrap justify-between items-center gap-2 px-2 pb-2"><b class="text-green-800">🌋 Estado de México · paseo virtual por los clubes</b><a href="edomex/" target="_blank" rel="noopener" class="text-sm font-bold text-green-700 hover:underline">Abrir en página completa ↗</a></div><iframe id="vista_Edomex" title="🌋 Estado de México · paseo virtual por los clubes" class="w-full rounded border border-gray-200" style="display:block;width:100%;height:92vh;min-height:640px"></iframe></div></div>
+    <div id="tab_Gto" class="tab-content"><div class="bg-white rounded-lg shadow-md p-2"><div class="flex flex-wrap justify-between items-center gap-2 px-2 pb-2"><b class="text-green-800">⛰️ Guanajuato · paseo virtual por los clubes</b><a href="gto/" target="_blank" rel="noopener" class="text-sm font-bold text-green-700 hover:underline">Abrir en página completa ↗</a></div><iframe id="vista_Gto" title="Guanajuato" class="w-full rounded border border-gray-200" style="display:block;width:100%;height:92vh;min-height:640px"></iframe></div></div>
     <div id="tab_Inversion" class="tab-content"><div class="bg-white rounded-lg shadow-md p-2"><div class="flex justify-between items-center px-2 pb-2"><b class="text-green-800">💼 Inversión por club · marcadores LED</b><a href="inversion.html" target="_blank" rel="noopener" class="text-sm font-bold text-green-700 hover:underline">Abrir en página completa ↗</a></div><iframe id="vista_inversion" title="Inversión por club" class="w-full rounded border border-gray-200" style="display:block;width:100%;height:88vh;min-height:600px"></iframe></div></div>
 
     <!-- Pestaña Capturistas (solo administradores, modo nube) -->
@@ -1774,7 +1776,7 @@ function pintarDirectorio() {
             : '<p class="text-sm text-gray-500">No hay clubes con esos filtros.</p>');
 }
 window.addEventListener('load', () => { if ((location.hash || '').toLowerCase() === '#directorio') setTimeout(() => openTab('Directorio'), 800); });
-window.addEventListener('load', () => { const h = (location.hash || '').toLowerCase(); if (h === '#cdmx') setTimeout(() => openTab('CDMX'), 800); if (h === '#edomex') setTimeout(() => openTab('Edomex'), 800); });
+window.addEventListener('load', () => { const h = (location.hash || '').toLowerCase(); if (h === '#cdmx') setTimeout(() => openTab('CDMX'), 800); if (h === '#edomex') setTimeout(() => openTab('Edomex'), 800); if (h === '#guanajuato' || h === '#gto') setTimeout(() => openTab('Gto'), 800); });
 
 function openTab(tabName) {
     document.querySelectorAll('.tab-content, .tab-btn').forEach(el => el.classList.remove('active'));
@@ -1789,7 +1791,7 @@ function openTab(tabName) {
     if (tabName === 'Programacion') renderProg();
     if (tabName === 'Resultados') renderResultados();
     if (tabName === 'Hoy') renderHoy();
-    if (tabName === 'CDMX' || tabName === 'Edomex') { const f = document.getElementById('vista_' + tabName); if (!f.src) f.src = (tabName === 'CDMX' ? 'cdmx/' : 'edomex/') + '?v=20261228'; }
+    if (tabName === 'CDMX' || tabName === 'Edomex' || tabName === 'Gto') { const f = document.getElementById('vista_' + tabName); if (!f.src) f.src = ({CDMX:'cdmx/',Edomex:'edomex/',Gto:'gto/'})[tabName] + '?v=20261229'; }
     if (tabName === 'Inversion') { const f = document.getElementById('vista_inversion'); if (!f.src) f.src = 'inversion.html?estado=mich'; }
     if (tabName === 'Posiciones') renderPosiciones();
     if (tabName === 'Simulador') renderSimulador();
@@ -3059,7 +3061,7 @@ function renderSolicitudes() {
     let keys = Object.keys(perf.sol || {}).sort((a, b) => (perf.sol[b].ts || 0) - (perf.sol[a].ts || 0));
     let cartas = keys.map(k => {
         let sl = perf.sol[k], e = edadDe(sl.nac), menor = e !== '' && e < 18, mini = imgOk(sl.fr);
-        let edo = /,\s*Jal\.?$/i.test(sl.ciudad || '') ? ['Jalisco', 'bg-orange-100 text-orange-800'] : /,\s*Qro\.?$/i.test(sl.ciudad || '') ? ['Querétaro', 'bg-purple-100 text-purple-800'] : /,\s*CDMX$/i.test(sl.ciudad || '') ? ['CDMX', 'bg-pink-100 text-pink-800'] : /,\s*Edomex$/i.test(sl.ciudad || '') ? ['Edomex', 'bg-teal-100 text-teal-800'] : null;
+        let edo = /,\s*Jal\.?$/i.test(sl.ciudad || '') ? ['Jalisco', 'bg-orange-100 text-orange-800'] : /,\s*Qro\.?$/i.test(sl.ciudad || '') ? ['Querétaro', 'bg-purple-100 text-purple-800'] : /,\s*CDMX$/i.test(sl.ciudad || '') ? ['CDMX', 'bg-pink-100 text-pink-800'] : /,\s*Edomex$/i.test(sl.ciudad || '') ? ['Edomex', 'bg-teal-100 text-teal-800'] : /,\s*Gto\.?$/i.test(sl.ciudad || '') ? ['Guanajuato', 'bg-amber-100 text-amber-800'] : null;
         let dup = Object.keys(perf.meta).find(i => normN(perf.meta[i].nombre) === normN(sl.nombre) && (perf.meta[i].nac || '') === (sl.nac || ''));
         return `<div class="border rounded-lg p-3 bg-gray-50 flex gap-3 items-start">
             <div class="shrink-0 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center text-gray-400 text-2xl" style="width:64px;height:64px">${mini ? `<img src="${mini}" style="width:64px;height:64px;object-fit:cover">` : '👤'}</div>
