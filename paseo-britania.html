@@ -59,6 +59,7 @@ dd{margin:0;font-weight:700;text-align:right}
 p{margin:0 0 10px;max-width:68ch}.note{font-size:14px}
 #live{font-size:13px;font-weight:700;color:#8a93a6;margin-right:auto;margin-left:12px;white-space:nowrap}#live.on{color:#1f9d55}#live.off{color:#c0392b}.lv{display:block;font-size:12px;color:#5a6275;font-weight:400;margin-top:2px}.lv.on{color:#1f9d55}
 @media(max-width:600px){#stats .in{grid-template-columns:repeat(2,minmax(0,1fr))}#stage{height:54vh}.tabs{width:100%}.tabs button{flex:1 1 auto;padding:8px 6px;font-size:15px}}
+@media(max-width:600px),(max-height:500px){#here{left:8px;top:8px;font-size:13px;line-height:1.35;padding:4px 10px;max-width:62%}#mini{right:8px;top:8px;width:84px;max-height:30%}#pad{left:auto;right:8px;bottom:8px;transform:none;grid-template-columns:repeat(3,48px)}#pad button{min-height:48px}#cz-bt{left:8px!important;bottom:8px!important;font-size:11px!important;padding:6px 10px!important}#stage.alto #mini{display:none}#stage.alto #here{left:0;right:0;top:0;max-width:none;border-radius:0;padding:4px 12px;opacity:.92;text-align:center;white-space:pre;overflow:hidden;text-overflow:ellipsis}}
 </style>
 </head>
 <body>
@@ -149,6 +150,9 @@ const dat=n=>{
 const SCd=n=>{const d=dat(n);return[d.gA,d.sA,d.sB,d.gB]};
 const PTd=n=>dat(n).pt;
 const sets=n=>dat(n).hist;
+/* En celular: texto corto, en una franja delgada que no tapa el marcador */
+const chico=matchMedia('(max-width:600px),(max-height:500px)');
+const sayC=n=>{const d=dat(n);if(d.sin)return`Cancha ${n} · sin partido`;return`Cancha ${n} · juegos ${d.gA}-${d.gB} · sets ${d.sA}-${d.sB}`+(d.fin?' · final':d.tb?' · TB':'')+`\n${d.ej?'Ejemplo':d.off?'Sin señal':'En vivo'} · ${d.na} vs ${d.nb}`};
 const say=n=>{const d=dat(n);if(d.sin)return`Cancha ${n}: sin partido asignado`;
  const t=`${d.na} vs ${d.nb}: juegos ${d.gA}-${d.gB}, sets ${d.sA}-${d.sB}`+(d.fin?' · partido terminado':d.tb?' · muerte súbita':`, set ${d.set}`);
  return`Cancha ${n}${d.ej?' (ejemplo)':d.off?' (sin señal)':' · en vivo'}: `+t};
@@ -385,8 +389,8 @@ const nearest=p=>C.map(c=>{const[u,v]=loc(c,...p);return[c.n,Math.hypot(Math.max
 const set=(i,v)=>{if($(i).textContent!==v)$(i).textContent=v};
 let lastRow=-1;
 const hud=()=>{modUI();const m=mode==='free'?odo:s;set('vM',f0(m));set('vP',Math.round(m/.7).toLocaleString('es-MX'));set('vT',clock(m));
- if(mode==='free'){const[n,d]=nearest(pos);set('vL',d<.05?'0 m':d.toFixed(1)+' m');set('lL','a la cancha '+n);set('here',d<.05?'En la cancha '+n:'Cerca de la cancha '+n)}
- else{const nx=stops.find(q=>q.d>s+.05),q=stops[nearStop()],[n,d]=nearest(at(s));set('vL',nx?(nx.d-s).toFixed(1)+' m':'0 m');set('lL',nx?'al marcador de la '+nx.n:'recorrido completo');set('here',q.t==='score'&&Math.abs(q.d-s)<.06?say(q.n):srv?'Cancha '+srv+', raya de saque':d<.1||!nx?'Cancha '+n:'Hacia la cancha '+nx.n)}
+ if(mode==='free'){$('stage').classList.remove('alto');const[n,d]=nearest(pos);set('vL',d<.05?'0 m':d.toFixed(1)+' m');set('lL','a la cancha '+n);set('here',d<.05?'En la cancha '+n:'Cerca de la cancha '+n)}
+ else{const nx=stops.find(q=>q.d>s+.05),q=stops[nearStop()],[n,d]=nearest(at(s));set('vL',nx?(nx.d-s).toFixed(1)+' m':'0 m');set('lL',nx?'al marcador de la '+nx.n:'recorrido completo');const alto=q.t==='score'&&Math.abs(q.d-s)<.06;$('stage').classList.toggle('alto',alto);set('here',alto?(chico.matches?sayC:say)(q.n):srv?'Cancha '+srv+', raya de saque':d<.1||!nx?'Cancha '+n:'Hacia la cancha '+nx.n)}
  $('seek').value=Math.round(s/tot*1000);
  let row=-1;if(mode!=='free')stops.forEach((q,i)=>{if(q.d<=s+.05)row=i});if(row!==lastRow){$('t'+lastRow)?.classList.remove('on');$('t'+row)?.classList.add('on');lastRow=row}};
 const look=()=>{const p=mode==='free'?pos:at(s);eye.position.set(p[0],1.65,p[1]);eye.rotation.set(op+(mode==='free'?0:pit),-(yaw+oy),0);const fv=mode==='free'?wide():fov;if(eye.fov!==fv){eye.fov=fv;eye.updateProjectionMatrix()}$('dot').setAttribute('transform',`translate(${p[0]} ${p[1]}) rotate(${(yaw+oy)*180/Math.PI})`)};
@@ -456,7 +460,7 @@ const draw=()=>{if(mode==='iso'){const a=$('stage').clientWidth/$('stage').clien
   const r=300,e=Math.atan(Math.SQRT1_2);iso.position.set(cx-Math.sin(az)*Math.cos(e)*r,Math.sin(e)*r,cz+Math.cos(az)*Math.cos(e)*r);iso.lookAt(cx,0,cz);const p=at(s);man.position.set(p[0],0,p[1]);tags.forEach(t=>t.scale.set(32/Math.max(1,zoom*.8),6/Math.max(1,zoom*.8),1))}else look();
  ren.render(sc,mode==='iso'?iso:eye);ren.shadowMap.autoUpdate=false;dirty=false};
 let last=performance.now();const loop=t=>{const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;step(dt);if(dirty)draw();requestAnimationFrame(loop)};
-window.PASEO={jump,C,MD,setModel,setPlay,stops,nearStop,get mode(){return mode},get s(){return s},get playing(){return playing},get hold(){return hold},set hold(v){hold=v},get pos(){return pos}};const ro=new ResizeObserver(size);ro.observe($('stage'));size();setMode('iso');requestAnimationFrame(loop);
+window.PASEO={jump,C,MD,setModel,setPlay,stops,nearStop,get mode(){return mode},get s(){return s},get playing(){return playing},get hold(){return hold},set hold(v){hold=v},get pos(){return pos}};chico.addEventListener('change',()=>hud());const ro=new ResizeObserver(size);ro.observe($('stage'));size();setMode('iso');requestAnimationFrame(loop);
 /* Un marcador cambió: se vuelve a dibujar sólo esa cancha, con el modelo que tenga elegido */
 refrescar=n=>{setBoard(C[n-1]);mk='';hud();dirty=true};
 };
