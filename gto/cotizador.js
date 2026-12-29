@@ -25,9 +25,9 @@ function total(){const pc=pantallaClub();return P.C.reduce((a,c)=>a+costo(c.md),
 
 const css=document.createElement('style');css.textContent=`
 #cz-ask,#cz-tot{position:absolute;z-index:20;background:#fff;border-radius:12px;box-shadow:0 6px 24px #0004;font:14px 'Segoe UI',Arial,sans-serif;color:#13202e}
-#cz-ask{left:50%;bottom:16px;transform:translateX(-50%);padding:12px 14px;width:min(420px,92%)}
-#cz-ask b{color:#15803d}#cz-ask .f{display:flex;gap:8px;margin-top:10px}
-#cz-ask button{flex:1;border:0;border-radius:8px;padding:10px;font-weight:700;cursor:pointer;font-size:14px}
+#cz-ask{right:10px;left:auto;bottom:10px;top:auto;padding:7px 9px;width:min(250px,44%);font-size:12px!important;line-height:1.25;animation:czEntra .35s ease-out}@keyframes czEntra{from{transform:translateX(120%);opacity:0}to{transform:none;opacity:1}}#cz-ask *{font-size:inherit}#cz-ask div:first-child{font-size:12.5px!important}
+#cz-ask b{color:#15803d}#cz-ask .f{display:flex;gap:5px;margin-top:6px}
+#cz-ask button{flex:1;border:0;border-radius:7px;padding:5px 4px!important;font-weight:700;cursor:pointer;font-size:11.5px!important;line-height:1.2!important;min-height:0!important;margin:0!important}
 #cz-no{background:#e5e7eb!important;color:#1f2937}#cz-si,#cz-ma{background:#15803d;color:#fff}#cz-ma{background:#166534}
 #cz-tot{left:12px;top:56px;padding:10px 12px;min-width:210px}
 #cz-tot .v{font-size:24px;font-weight:800;color:#15803d}#cz-tot .d{font-weight:700;font-size:13px}
@@ -49,12 +49,12 @@ const css=document.createElement('style');css.textContent=`
 #cz-pan .nota{font-size:11px;color:#667;margin-top:8px}
 #cz-bar{height:10px;border-radius:5px;overflow:hidden;display:flex;margin:6px 0 2px}#cz-bar span{display:block;height:10px}
 #cz-nav{display:flex;gap:6px;margin-top:6px}#cz-nav button{flex:1;border:0;border-radius:8px;background:#f3f4f6;color:#1f2937;font:700 12px 'Segoe UI',Arial,sans-serif!important;padding:6px 4px!important;cursor:pointer;min-height:0}#cz-nav button:hover{background:#e5e7eb}
-#cz-ask .f2{display:flex;gap:8px;margin-top:8px}#cz-ask .f2 button{flex:1;border:0;border-radius:8px;padding:7px;font-weight:700;cursor:pointer;font-size:13px;background:#f3f4f6;color:#1f2937}
+#cz-ask .f2{display:flex;gap:5px;margin-top:5px}#cz-ask .f2 button{flex:1;border:0;border-radius:7px;padding:4px 3px!important;font-weight:700;cursor:pointer;font-size:10.5px!important;background:#f3f4f6;color:#1f2937}
 .cz-pulso{animation:czp .45s}@keyframes czp{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}`;
 document.head.appendChild(css);
 const st=document.getElementById('stage');
 const ask=document.createElement('div');ask.id='cz-ask';ask.hidden=true;
-ask.innerHTML='<div>🔧 <b>¿Quiere cambiar el modelo de marcador?</b></div><div id="cz-q" style="margin-top:4px;color:#455"></div><div class="f"><button type="button" id="cz-ma">◀ Modelo anterior</button><button id="cz-si">Modelo siguiente ▶</button></div><div class="f2"><button type="button" id="cz-ant2">◀ Marcador anterior</button><button id="cz-no">Seguir caminando</button><button type="button" id="cz-sig2">Siguiente marcador ▶</button></div><div style="margin-top:6px;font-size:12px;color:#667">Teclas ← y → para cambiar de modelo; clic derecho = siguiente</div>';
+ask.innerHTML='<div>🔧 <b>¿Cambiar el modelo?</b></div><div id="cz-q" style="margin-top:2px;color:#455;font-size:11px"></div><div class="f"><button type="button" id="cz-ma">◀ Modelo</button><button id="cz-si">Modelo ▶</button></div><div class="f2"><button type="button" id="cz-ant2">⏮ Marcador</button><button id="cz-no">Seguir</button><button type="button" id="cz-sig2">Marcador ⏭</button></div><div style="margin-top:4px;font-size:9.5px;color:#778">← → cambian el modelo · clic derecho = siguiente</div>';
 const tot=document.createElement('div');tot.id='cz-tot';tot.hidden=true;
 tot.innerHTML='<div style="font-size:12px;color:#566">💼 Costo total del club</div><div class="v" id="cz-v"></div><div class="d" id="cz-d"></div><small id="cz-s"></small><div id="cz-nav"><button type="button" id="cz-ant" title="Ir al marcador anterior">◀ Anterior</button><button type="button" id="cz-sig" title="Ir al siguiente marcador">Siguiente ▶</button></div><button id="cz-tab" title="Pasa el ratón por este recuadro o mantén presionado para ver el desglose; un clic lo deja fijo">📊 Desglose de la inversión ›</button>';
 st.appendChild(ask);st.appendChild(tot);
@@ -132,10 +132,10 @@ function ponPlaca(c){const adm=!!D,b=c.bd;if(!b||!window.THREE)return;const u=b.
 function placas(){requestAnimationFrame(placas);if(!window.PASEO||!P.C)return;P.C.forEach(c=>{if(c.bd&&(!c.bd.userData.czP||c.bd.userData.czA!==!!D))ponPlaca(c)})}
 requestAnimationFrame(placas);
 
-function pregunta(n){actual=n;const c=P.C[n-1];document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · modelo actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;ask.hidden=false;pintaTotal(false);}
+function pregunta(n){actual=n;const c=P.C[n-1];document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;ask.hidden=false;pintaTotal(false);}
 function cerrar(){ask.hidden=true;}
 function cambiar(dir){dir=dir===-1?-1:1;if(!actual)return;const c=P.C[actual-1],i=ORDEN.indexOf(c.md),sig=ORDEN[(i+dir+ORDEN.length)%ORDEN.length];P.setModel([actual],{md:sig});
-  document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · modelo actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;pintaTotal(true);}
+  document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;pintaTotal(true);}
 document.getElementById('cz-si').onclick=()=>cambiar(1);document.getElementById('cz-ma').onclick=()=>cambiar(-1);
 document.getElementById('cz-no').onclick=()=>{cerrar();if(P.mode==='tour'){if(P.hold>0)P.hold=Math.min(P.hold,.3);P.setPlay(true)}};
 st.addEventListener('contextmenu',e=>{if(!ask.hidden){e.preventDefault();cambiar(1)}});
