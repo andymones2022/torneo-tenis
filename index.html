@@ -6726,7 +6726,7 @@ document.addEventListener('pwa-estado', () => { if (tabActiva() === 'Inicio') re
 <script>
 (function(){
 // ----------------------------------------------------------------------
-// SIMULADOR: copia exacta de dibujar() del firmware v1.4 (verificado LED por LED)
+// SIMULADOR: copia exacta de dibujar() del firmware v1.5, juegos y puntos (verificado LED por LED)
 // ----------------------------------------------------------------------
 const D8=[[14,17,17,17,17,17,17,14],[4,12,4,4,4,4,4,14],[14,17,1,2,4,8,16,31],[14,17,1,6,1,1,17,14],[2,6,10,18,31,2,2,2],[31,16,16,30,1,1,17,14],[14,16,16,30,17,17,17,14],[31,1,2,2,4,4,8,8],[14,17,17,14,17,17,17,14],[14,17,17,17,15,1,1,14],[0,0,0,31,31,0,0,0]];
 const D7=[[14,17,17,17,17,17,14],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[14,17,1,6,1,17,14],[2,6,10,18,31,2,2],[31,16,30,1,1,17,14],[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14],[0,0,0,31,0,0,0]];
@@ -6743,6 +6743,33 @@ const GEOM={
   "ws2812b-8x32":{W:32,H:8,X:[0,7,13,20,27],Y:[0,0,0,0,0],XC:[7,13],YC:0,XE:12,YE:7,AD:8,F:D8},
   "ws2812b-16x16":{W:16,H:16,X:[0,6,11,6,0],Y:[0,0,4,9,9],XC:[2,9],YC:4,XE:15,YE:15,AD:7,F:D7}};
 const MS_IP=5000;
+
+// ---- Conteo por puntos (firmware 1.5): copia de dibujarPuntos() ----
+const LA7=[14,17,17,31,17,17,17], LD7=[30,17,17,17,17,17,30];
+const ANG=[[7,5,5,5,5,5,7],[2,6,2,2,2,2,7],[7,1,1,7,4,4,7],[7,1,1,7,1,1,7],[5,5,5,7,1,1,1],[7,4,4,7,1,1,7],[7,4,4,7,5,5,7],[7,1,1,1,1,1,1],[7,5,5,7,5,5,7],[7,5,5,7,1,1,7],[2,5,5,7,5,5,5],[6,5,5,5,5,5,6]];
+const CP={A:[255,0,0],B:[0,255,0],SAQ:[255,200,0],RAYA:[70,70,70],TB:[0,200,255],JUE:[200,200,200]};
+const GP={
+  "ws2812b-8x32":{grande:true,PX:[0,21],PY:0,paso:6,centro:3,GX:[12,17],GY:0,gGrande:false,SAQX:[4,25],SAQY:7,SAQL:3,GANX:[0,21],GANL:11,SETX:[12,18],SETY:7,SETW:2,SETH:1,RAYA:[15,3,2,1],ORO:[15,2,2,3],E:[15,7]},
+  "ws2812b-16x16":{grande:false,PX:[0,9],PY:0,paso:4,centro:2,GX:[0,11],GY:9,gGrande:true,SAQX:[2,11],SAQY:8,SAQL:3,GANX:[0,9],GANL:7,SETX:[5,9],SETY:9,SETW:2,SETH:2,RAYA:[7,12,2,1],ORO:[7,2,2,3],E:[7,15]}};
+function esPuntos(st){ return st && st.conteo==="puntos"; }
+function caracterP(px,x,y,ch,grande,c){
+  const f= grande ? (ch==="A"?LA7: ch==="D"?LD7: D7[(ch>="0"&&ch<="9")?+ch:GUION]) : ANG[ch==="A"?10: ch==="D"?11: (ch>="0"&&ch<="9")?+ch:0];
+  const w=grande?5:3, b0=grande?16:4;
+  for(let r=0;r<7;r++) for(let k=0;k<w;k++) if(f[r]&(b0>>k)) px(x+k,y+r,c);
+}
+function textoP(px,P,j,t,c){ t=String(t||""); if(!t) return; if(t.length<2) caracterP(px,P.PX[j]+P.centro,P.PY,t[0],P.grande,c); else { caracterP(px,P.PX[j],P.PY,t[0],P.grande,c); caracterP(px,P.PX[j]+P.paso,P.PY,t[1],P.grande,c); } }
+function rectP(px,x,y,w,h,c){ for(let i=0;i<w;i++) for(let k=0;k<h;k++) px(x+i,y+k,c); }
+function dibujarPuntos(px,P,st){
+  const col=[CP.A,CP.B], k=st.cur||0, gm=(st.games&&st.games[k])||[0,0], sets=st.sets||[0,0], fin=!!st.fin, pts=st.pts||["0","0"];
+  for(let j=0;j<2;j++){
+    if(fin){ textoP(px,P,j,String(sets[j]|0),col[j]); if(st.win===j) rectP(px,P.GANX[j],P.SAQY,P.GANL,1,CP.SAQ); }
+    else{ textoP(px,P,j,pts[j]||"0",col[j]); if((st.srv|0)===j) rectP(px,P.SAQX[j],P.SAQY,P.SAQL,1,CP.SAQ); if(sets[j]) rectP(px,P.SETX[j],P.SETY,P.SETW,P.SETH,col[j]); }
+    caracterP(px,P.GX[j],P.GY,String(Math.min(gm[j]|0,9)),P.gGrande,CP.JUE);
+  }
+  const oro=!fin && !st.tb && st.na && pts[0]==="40" && pts[1]==="40";
+  if(oro) rectP(px,P.ORO[0],P.ORO[1],P.ORO[2],P.ORO[3],CP.SAQ);
+  else rectP(px,P.RAYA[0],P.RAYA[1],P.RAYA[2],P.RAYA[3], st.tb&&!fin?CP.TB:CP.RAYA);
+}
 
 function pintar(st,hw,o){ // o: {red:'ok'|'wifi', msg:[d0,d1]|null, ipMs:null|ms, ota:null|0..100}
   const g=GEOM[hw]; const L=new Uint8Array(g.W*g.H*3);
@@ -6761,7 +6788,10 @@ function pintar(st,hw,o){ // o: {red:'ok'|'wifi', msg:[d0,d1]|null, ipMs:null|ms
     }
     return L;
   }
-  if(o.msg){ dig(g.XC[0],g.YC,o.msg[0],INFO); dig(g.XC[1],g.YC,o.msg[1],INFO); }
+  const P=GP[hw];
+  if(o.txt && esPuntos(st)){ textoP(px,P,0,o.txt[0],CP.SAQ); textoP(px,P,1,o.txt[1],CP.SAQ); }   // aviso AD / 40 al cambiar ventaja
+  else if(o.msg){ dig(g.XC[0],g.YC,o.msg[0],INFO); dig(g.XC[1],g.YC,o.msg[1],INFO); }
+  else if(esPuntos(st)){ dibujarPuntos(px,P,st); px(P.E[0],P.E[1], o.red==="ok"?[0,255,0]:o.red==="nube"?[255,160,0]:[255,0,0]); return L; }
   else{
     const C=PAL[Math.min(5,Math.max(0,(st.pal||1)-1))];
     const k=st.cur||0, gm=(st.games&&st.games[k])||[0,0], sets=st.sets||[0,0];
@@ -6846,6 +6876,8 @@ function recibir(k,inicial){
     if(st.boot===p.boot){
       if(st.modo && p.modo && st.modo!==p.modo){ v.msg=[GUION,st.modo]; v.msgHasta=ahora+1500; }
       else if(st.br && p.br && st.br!==p.br){ v.msg=[Math.floor(st.br/10),st.br%10]; v.msgHasta=ahora+1500; }
+      if(st.conteo && p.conteo && st.conteo!==p.conteo){ v.msg= st.conteo==="puntos"?[1,5]:[0,6]; v.msgHasta=ahora+1500; v.txtHasta=0; }   // «15» puntos, «06» juegos
+      else if(esPuntos(st) && esPuntos(p) && !!st.na!==!!p.na){ v.txt= st.na?["40","40"]:["AD","AD"]; v.txtHasta=ahora+1500; }       // punto de oro / con ventaja
     }
     if(v.ipPend && st.ack>=v.ipPend){ v.ipDesde=ahora; v.ipPend=0; }
   }
@@ -6865,12 +6897,12 @@ function confirmar(t,p,ok){ return new Promise(res=>{ $m("mc_confT").textContent
 
 // Botones virtuales (el servidor solo deja pasar estos nombres de comando)
 const BOT=[
-  {id:"p0",t:"+A",cls:"ab a",ayuda:"Juego para A (punto en tie-break) · GPIO18"},
-  {id:"p1",t:"+B",cls:"ab b",ayuda:"Juego para B (punto en tie-break) · GPIO23"},
+  {id:"p0",t:"+A",cls:"ab a",ayuda:"Juego para A, o punto si cuenta puntos · GPIO18"},
+  {id:"p1",t:"+B",cls:"ab b",ayuda:"Juego para B, o punto si cuenta puntos · GPIO23"},
   {id:"undo",t:"Deshacer",ayuda:"Como la pulsación larga de A o B"},
   {id:"reset",t:"Reiniciar",cls:"peligro",ayuda:"GPIO34",conf:["¿Reiniciar el partido?","El marcador vuelve a 0-0. Se puede deshacer.","Reiniciar"]},
   {id:"crono_reset",t:"Modo",nuevo:1,ayuda:"GPIO39: siguiente modo, reinicia",conf:["¿Cambiar de modo?","Pasa al siguiente modo y reinicia el marcador. Se puede deshacer.","Cambiar modo"]},
-  {id:"crono_start",t:"Colores",nuevo:1,ayuda:"GPIO14"},
+  {id:"crono_start",t:"Colores",nuevo:1,ayuda:"GPIO14 (si cuenta puntos: cambia quién saca)"},
   {id:"crono_pause",t:"Intensidad",nuevo:1,ayuda:"GPIO19: +5 %, de 60 % regresa a 10 %"},
   {id:"srv0",t:"Ver IP",nuevo:1,ayuda:"Pasa la IP por el display 5 s"},
   {id:"srv1",t:"Actualizar",nuevo:2,ayuda:"Busca firmware nuevo en el servidor y lo instala",
@@ -6933,13 +6965,13 @@ function tarjeta(c){
     <div class="mc-nom"><span>A: ${escM(st.a||k.assign?.a||"Jugador A")}</span><span>sets ${escM((st.sets||[0,0]).join("-"))}</span><span>B: ${escM(st.b||k.assign?.b||"Jugador B")}</span></div>
     <div class="mc-info">
       ${st.modo?`<span>Modo ${st.modo}: ${escM(MODOS[st.modo]||"")}</span>`:""}
-      ${st.pal?`<span>Colores ${st.pal}</span>`:""}${st.br?`<span>Intensidad ${st.br} %</span>`:""}
+      ${esPuntos(st)?`<span>Cuenta puntos · ${st.na?"punto de oro":"con ventaja"}</span>${!st.fin?`<span>Saca ${st.srv?"B":"A"}</span>`:""}`:(st.pal?`<span>Colores ${st.pal}</span>`:"")}${st.br?`<span>Intensidad ${st.br} %</span>`:""}
       ${tb?`<span>Tie-break ${escM((st.pts||[]).join("-"))}</span>`:""}
       ${st.ip?`<span>IP ${escM(st.ip)}</span>`:""}${st.rssi!=null&&on?`<span>wifi ${st.rssi} dBm</span>`:""}
       ${otaTxt?`<span>Actualización: ${escM(otaTxt)}</span>`:""}
       ${hace!=null?`<span>reporte hace ${hace<120?hace+" s":hace<7200?Math.round(hace/60)+" min":hace<172800?Math.round(hace/3600)+" h":Math.round(hace/86400)+" días"}</span>`:""}
     </div>
-    <div class="mc-btns">${BOT.filter(b=>led||!b.nuevo).map(b=>`<button data-c="${c}" data-id="${b.id}" class="${b.cls||""}" title="${escM(b.ayuda)}" ${(b.nuevo==1&&!nuevo)||(b.nuevo==2&&!conOta)?"disabled":""}>${b.t}</button>`).join("")}</div>
+    <div class="mc-btns">${BOT.filter(b=>led||!b.nuevo).map(b=>`<button data-c="${c}" data-id="${b.id}" class="${b.cls||""}" title="${escM(b.ayuda)}" ${(b.nuevo==1&&!nuevo)||(b.nuevo==2&&!conOta)?"disabled":""}>${b.id==="crono_start"&&esPuntos(st)?"Saque":b.t}</button>`).join("")}</div>
     ${llave()&&led&&!nuevo&&st.ver?`<div class="mc-nota">Modo, Colores, Intensidad y Ver IP necesitan el firmware 1.3 o más en este marcador.</div>`:""}
     ${llave()&&led&&nuevo&&!conOta?`<div class="mc-nota">Para actualizarlo a distancia, carga una sola vez la 1.4 por cable USB.</div>`:""}
     <div class="mc-cola">${v.cola.length?`${v.cola.length} comando(s) en camino al marcador…`:""}</div>`;
@@ -6952,10 +6984,10 @@ function animar(){
     for(const c in vista){
       const v=vista[c], k=courts[c]; if(!v.cv||!k||!k.state||!document.body.contains(v.cv)) continue;
       const st=k.state, on=enLinea(k);
-      const msg= v.msgHasta>ahora ? v.msg : null;
+      const msg= v.msgHasta>ahora ? v.msg : null, txt= v.txtHasta>ahora ? v.txt : null;
       const ipMs= v.ipDesde && ahora-v.ipDesde<MS_IP ? ahora-v.ipDesde : null;
       const ota= on && /^(descargando|subiendo)/.test(st.ota||"") ? 100 : null;   // el % exacto solo se ve en el marcador
-      dibujarCanvas(v.cv,pintar(st,st.hw,{red:on?"ok":"wifi",msg,ipMs,ota}),v.g,st.br,!on);
+      dibujarCanvas(v.cv,pintar(st,st.hw,{red:on?"ok":"wifi",msg,txt,ipMs,ota}),v.g,st.br,!on);
     }
   }
   requestAnimationFrame(animar);
