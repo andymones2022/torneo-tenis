@@ -6897,7 +6897,7 @@ function recibir(k,inicial){
 async function api(ruta,cuerpo){
   if(!llave()){ aviso("Falta la llave de administrador"); throw 0; }
   const r=await fetch(base()+ruta,{method:"POST",headers:{"x-admin-key":llave(),"content-type":"application/json"},body:JSON.stringify(cuerpo||{})});
-  if(r.status===401){ aviso("Llave de administrador incorrecta"); throw 0; }
+  if(r.status===401){ olvidarLlave("La llave de administrador no es correcta. Escríbela otra vez."); throw 0; }
   const j=await r.json().catch(()=>({}));
   if(!r.ok){ aviso("El servidor rechazó el comando ("+(j.error||r.status)+")"); throw 0; }
   return j;
@@ -6943,15 +6943,39 @@ function esqueleto(){
   $m("mc_filtro").onchange=e=>{ filtro=e.target.value; try{localStorage.setItem("mc_filtro",filtro);}catch(x){} pintarTodo(); };
   $m("mc_grid").addEventListener("click",e=>{ const b=e.target.closest("button[data-id]"); if(b) boton(b.dataset.c,b.dataset.id); });
 }
+let llaveMsg="";
+/* La llave equivocada se borra y se vuelve a pedir; antes se quedaba guardada y ya no había dónde corregirla */
+function olvidarLlave(msg){ if(typeof marcSet==="function") marcSet({key:""}); llaveMsg=msg||""; aviso(msg||"Llave borrada"); pintarLlave(); pintarTodo(); }
+/* Comprueba la llave con el servidor sin mandar ningún comando a un marcador real */
+async function probarLlave(v){
+  try{
+    const r=await fetch(base()+"/api/cmd/C01",{method:"POST",headers:{"x-admin-key":v,"content-type":"application/json"},body:JSON.stringify({cmd:"prueba_llave"})});
+    return r.status!==401;
+  }catch(e){ return null; }   // sin conexión: no se puede saber
+}
 function pintarLlave(){
   const raiz=$m("mc_raiz"), box=$m("mc_llave"); if(!raiz||!box) return;
   const hay=!!llave(); raiz.classList.toggle("admin",hay);
-  if(hay){ box.innerHTML=""; return; }
+  if(hay){
+    box.innerHTML=`<div class="mc-llave"><span>🔓 Control de marcadores activo en este navegador.</span><button id="mc_kcambia">Cambiar llave</button><button id="mc_ksale">Salir del control</button></div>`;
+    $m("mc_kcambia").onclick=()=>olvidarLlave("Escribe la nueva llave de administrador.");
+    $m("mc_ksale").onclick=()=>olvidarLlave("Saliste del control de marcadores.");
+    return;
+  }
   const puede= typeof puedeEditar!=="function" || puedeEditar();
   if(!puede){ box.innerHTML=""; return; }   // público: solo ve los marcadores
   box.innerHTML=`<div class="mc-llave"><span>Para usar los botones virtuales, escribe la llave de administrador del tablero (la misma de Programación → Marcadores de las canchas). Se guarda solo en este navegador.</span>
-    <input id="mc_k" type="password" autocomplete="off" aria-label="Llave de administrador" placeholder="Llave de administrador"><button id="mc_kok">Guardar llave</button></div>`;
-  $m("mc_kok").onclick=()=>{ const v=$m("mc_k").value.trim(); if(!v) return; if(typeof marcSet==="function") marcSet({key:v}); $m("mc_k").value=""; pintarLlave(); pintarTodo(); };
+    ${llaveMsg?`<b style="color:#ff8a80;width:100%">⚠ ${escM(llaveMsg)}</b>`:""}
+    <input id="mc_k" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Llave de administrador" placeholder="Llave de administrador"><button id="mc_kok">Guardar llave</button></div>`;
+  const guardar=async()=>{
+    const v=$m("mc_k").value.trim(); if(!v) return;
+    const bt=$m("mc_kok"); bt.disabled=true; bt.textContent="Comprobando…";
+    const ok=await probarLlave(v);
+    if(ok===false){ llaveMsg="Esa llave no es correcta. Revisa mayúsculas, espacios o números y vuelve a intentarlo."; pintarLlave(); $m("mc_k")&&$m("mc_k").focus(); return; }
+    llaveMsg=""; if(typeof marcSet==="function") marcSet({key:v}); aviso(ok?"Llave correcta: ya puedes usar los botones":"Llave guardada (no se pudo comprobar sin conexión)"); pintarLlave(); pintarTodo();
+  };
+  $m("mc_kok").onclick=guardar;
+  $m("mc_k").onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); guardar(); } };
 }
 function pintarTodo(){
   const g=$m("mc_grid"); if(!g) return; pintarLlave();
