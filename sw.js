@@ -4,7 +4,7 @@
    - Íconos, manifiesto y librerías externas (Tailwind, Firebase JS): se sirven de caché y se actualizan en segundo plano.
    - Los datos (Firebase: firebaseio.com, googleapis.com) NUNCA pasan por aquí: siempre van directo a la red.
    Para forzar que todos descarguen de nuevo los archivos, cambia VERSION. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'tenis-' + VERSION;
 const PRECACHE = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png'];
 const EXTERNOS = ['cdn.tailwindcss.com', 'www.gstatic.com'];
@@ -40,6 +40,7 @@ self.addEventListener('fetch', e => {
         return;
     }
     if (propio && url.pathname === '/sw.js') return;
+    if (propio && /\.mp4$/i.test(url.pathname)) return;                  // los videos van directo a la red (piden por partes)
     e.respondWith((async () => {                                         // recursos: caché y actualización en segundo plano
         const c = await caches.open(CACHE);
         const guardado = await c.match(req, { ignoreSearch: false });

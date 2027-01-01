@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tour en vivo · Marcadores del Club Britania</title>
+<meta name="description" content="Recorrido por las 14 canchas del Club Britania con una parada en cada marcador básico 8x32 y 16x16, dibujado en vivo tal como se ve en la cancha.">
+<link rel="icon" href="favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{--bg:#0E1116;--pn:#161B22;--pn2:#1D232C;--ln:#2A313B;--ink:#F1F3EE;--mut:#A9B3BF;--amb:#FFC21A;--cian:#22C3F0;--rojo:#FF4D4D;--verde:#3DDC6B}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,Segoe UI,Arial,sans-serif}
+h1,h2,h3{font-family:'Space Grotesk',Inter,Arial,sans-serif;margin:0;line-height:1.1}
+a{color:var(--amb)}
+button{font:inherit;color:inherit;background:var(--pn2);border:1px solid #394350;border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{background:#27303b}button:focus-visible,a:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:14px 20px;border-bottom:1px solid var(--ln)}
+header h1{font-size:22px}
+header .vol{font-size:14px;color:var(--mut);text-decoration:none}
+#vivo{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);margin-left:auto}
+#vivo i{width:10px;height:10px;border-radius:50%;background:#ff4d4d}
+#vivo.on i{background:var(--verde);box-shadow:0 0 10px var(--verde)}
+</style>
+<header>
+  <a class="vol" href="./">← tenismich.com</a>
+  <h1>Tour en vivo · Marcadores del Club Britania</h1>
+  <span id="vivo"><i></i><span id="vivoTxt">conectando con los marcadores…</span></span>
+</header>
+
+<style>
+#escena{position:relative;height:min(74vh,760px);min-height:440px;background:radial-gradient(120% 90% at 50% 35%,#1a2230 0%,#0c0f14 70%);overflow:hidden}
+#lienzo{position:absolute;inset:0;width:100%;height:100%;display:block}
+#mapa{position:absolute;left:16px;top:16px;width:min(300px,38vw);background:rgba(14,17,22,.78);border:1px solid var(--ln);border-radius:14px;padding:8px;backdrop-filter:blur(4px)}
+#mapa svg{width:100%;height:auto;display:block}
+#mapa p{margin:4px 2px 0;font-size:12px;color:var(--mut)}
+#pie{position:absolute;left:16px;right:16px;bottom:16px;display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;pointer-events:none}
+#rotulo{background:rgba(14,17,22,.86);border:1px solid var(--ln);border-radius:16px;padding:14px 18px;max-width:720px;pointer-events:auto}
+#rotulo .ceja{font:600 13px 'Space Grotesk',Inter,sans-serif;color:var(--amb);letter-spacing:.2px}
+#rotulo h2{font-size:30px;margin:2px 0 4px}
+#rotulo .chip{display:inline-block;font-size:13px;border-radius:99px;padding:2px 10px;margin-left:8px;vertical-align:middle;background:#26303b;color:var(--mut)}
+#rotulo .chip.ok{background:rgba(61,220,107,.16);color:var(--verde)}#rotulo .chip.bad{background:rgba(255,77,77,.15);color:#ff8d8d}#rotulo .chip.tb{background:rgba(34,195,240,.16);color:var(--cian)}
+#rotulo .marca{font-size:17px;color:var(--ink)}
+#rotulo .tip{font-size:15px;color:var(--mut);margin-top:6px}
+.r{color:var(--rojo)}.v{color:var(--verde)}
+#intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(12,15,20,.55);transition:opacity .6s}
+#intro h2{font-size:clamp(32px,5vw,56px)}
+#intro p{max-width:720px;color:var(--mut);font-size:18px;margin:12px 0 0}
+#intro.oculto{opacity:0;pointer-events:none}
+.leyenda{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;margin-top:22px;font-size:14px;color:var(--mut)}
+.leyenda span{display:inline-flex;align-items:center;gap:8px}.leyenda b{width:14px;height:14px;border-radius:50%;display:inline-block}
+@media (max-width:640px){#mapa{width:46vw}#rotulo h2{font-size:22px}#rotulo .marca{font-size:15px}#rotulo .tip{font-size:13px}}
+</style>
+<main>
+<section id="escena" aria-label="Tour de los marcadores">
+  <canvas id="lienzo" aria-label="Marcador de la cancha actual, en vista isométrica, con su display en vivo"></canvas>
+  <div id="mapa"><svg id="svgMapa" role="img" aria-label="Mapa de las 14 canchas y la ruta del paseo"></svg><p id="mapaTxt">Ruta del paseo: 3-2-1, 6-5-4, 7-8, 9-10, 11-12, 13-14</p></div>
+  <div id="pie"><div id="rotulo" aria-live="polite"></div></div>
+  <div id="intro">
+    <h2>Recorre las 14 canchas</h2>
+    <p>El tour camina la ruta del paseo virtual y se detiene en cada marcador. Cada display se dibuja con la misma lógica del firmware, con los datos que está reportando ahora mismo el marcador real.</p>
+    <div class="leyenda"><span><b style="background:var(--rojo)"></b>Jugador A, izquierda</span><span><b style="background:var(--verde)"></b>Jugador B, derecha</span><span><b style="background:#d7d7d7"></b>Juegos</span><span><b style="background:var(--amb)"></b>Saque · punto de oro · ganador</span><span><b style="background:var(--cian)"></b>Tie-break</span></div>
+  </div>
+</section>
+
+<style>
+#control{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 20px;border-bottom:1px solid var(--ln)}
+#paradas{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+#paradas button{min-width:44px;padding:6px 0;font:700 15px 'Space Grotesk',Inter,sans-serif}
+#paradas button.vivo{border-color:#2f7a45}
+#paradas button.act{background:var(--amb);color:#14110a;border-color:var(--amb)}
+#control label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);min-height:44px}
+#control input{width:20px;height:20px;accent-color:var(--amb)}
+#barra{height:4px;background:#222a34}#barra i{display:block;height:100%;width:0;background:var(--amb)}
+</style>
+<div id="barra"><i id="barraI"></i></div>
+<div id="control">
+  <button id="bAnt" aria-label="Parada anterior">⏮</button>
+  <button id="bPlay" aria-label="Pausar">⏸ Pausar</button>
+  <button id="bSig" aria-label="Siguiente parada">⏭</button>
+  <div id="paradas" role="group" aria-label="Ir a una cancha"></div>
+  <label><input type="checkbox" id="soloVivo"> Solo canchas con marcador básico</label>
+</div>
+
+<style>
+#cierre{max-width:1100px;margin:0 auto;padding:36px 20px 56px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center}
+#cierre video{width:100%;border-radius:16px;border:1px solid var(--ln);background:#000}
+#cierre h2{font-size:34px}#cierre p{color:var(--mut)}
+#cierre .bot{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+#cierre .bot a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid #394350;text-decoration:none;color:var(--ink);background:var(--pn2)}
+@media (max-width:800px){#cierre{grid-template-columns:1fr}}
+</style>
+<section id="cierre">
+  <video id="video" src="video/conteo-por-puntos.mp4" controls preload="metadata" playsinline aria-label="Video: cómo se cuentan los puntos en los marcadores 8x32 y 16x16"></video>
+  <div>
+    <h2>Cómo se cuentan los puntos</h2>
+    <p>Los mismos marcadores 8x32 y 16x16 pueden contar punto por punto: 0 · 15 · 30 · 40 · AD a los lados, los juegos en blanco al centro, la raya amarilla bajo quien saca y un punto de color por cada set ganado.</p>
+    <div class="bot"><button id="bOtra">↺ Repetir el tour</button><a href="paseo-britania.html">Abrir el paseo 3D completo</a></div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+// // SIMULADOR: copia exacta de dibujar() del firmware v1.5, juegos y puntos (verificado LED por LED)
+// ----------------------------------------------------------------------
+const D8=[[14,17,17,17,17,17,17,14],[4,12,4,4,4,4,4,14],[14,17,1,2,4,8,16,31],[14,17,1,6,1,1,17,14],[2,6,10,18,31,2,2,2],[31,16,16,30,1,1,17,14],[14,16,16,30,17,17,17,14],[31,1,2,2,4,4,8,8],[14,17,17,14,17,17,17,14],[14,17,17,17,15,1,1,14],[0,0,0,31,31,0,0,0]];
+const D7=[[14,17,17,17,17,17,14],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[14,17,1,6,1,17,14],[2,6,10,18,31,2,2],[31,16,30,1,1,17,14],[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14],[0,0,0,31,0,0,0]];
+const GUION=10;
+const PAL=[ // juegos, sets, set en juego, tie-break, final
+ [[255,0,0],[0,255,0],[0,140,255],[255,0,200],[255,200,0]],
+ [[255,120,0],[200,200,200],[0,200,255],[255,0,0],[0,255,0]],
+ [[0,255,0],[255,200,0],[255,0,0],[0,200,255],[200,200,200]],
+ [[0,80,255],[255,0,0],[0,255,0],[255,200,0],[255,0,200]],
+ [[200,200,200],[0,200,255],[255,120,0],[255,0,200],[0,255,0]],
+ [[255,110,0],[255,110,0],[255,50,0],[255,0,0],[200,200,200]]];
+const INFO=[180,180,180];
+const GEOM={
+  "ws2812b-8x32":{W:32,H:8,X:[0,7,13,20,27],Y:[0,0,0,0,0],XC:[7,13],YC:0,XE:12,YE:7,AD:8,F:D8},
+  "ws2812b-16x16":{W:16,H:16,X:[0,6,11,6,0],Y:[0,0,4,9,9],XC:[2,9],YC:4,XE:15,YE:15,AD:7,F:D7}};
+const MS_IP=5000;
+
+// ---- Conteo por puntos (firmware 1.5): copia de dibujarPuntos() ----
+const LA7=[14,17,17,31,17,17,17], LD7=[30,17,17,17,17,17,30];
+const ANG=[[7,5,5,5,5,5,7],[2,6,2,2,2,2,7],[7,1,1,7,4,4,7],[7,1,1,7,1,1,7],[5,5,5,7,1,1,1],[7,4,4,7,1,1,7],[7,4,4,7,5,5,7],[7,1,1,1,1,1,1],[7,5,5,7,5,5,7],[7,5,5,7,1,1,7],[2,5,5,7,5,5,5],[6,5,5,5,5,5,6]];
+const CP={A:[255,0,0],B:[0,255,0],SAQ:[255,200,0],RAYA:[70,70,70],TB:[0,200,255],JUE:[200,200,200]};
+const GP={
+  "ws2812b-8x32":{grande:true,PX:[0,21],PY:0,paso:6,centro:3,GX:[12,17],GY:0,gGrande:false,SAQX:[4,25],SAQY:7,SAQL:3,GANX:[0,21],GANL:11,SETX:[12,18],SETY:7,SETW:2,SETH:1,RAYA:[15,3,2,1],ORO:[15,2,2,3],E:[15,7]},
+  "ws2812b-16x16":{grande:false,PX:[0,9],PY:0,paso:4,centro:2,GX:[0,11],GY:9,gGrande:true,SAQX:[2,11],SAQY:8,SAQL:3,GANX:[0,9],GANL:7,SETX:[5,9],SETY:9,SETW:2,SETH:2,RAYA:[7,12,2,1],ORO:[7,2,2,3],E:[7,15]}};
+function esPuntos(st){ return st && st.conteo==="puntos"; }
+function caracterP(px,x,y,ch,grande,c){
+  const f= grande ? (ch==="A"?LA7: ch==="D"?LD7: D7[(ch>="0"&&ch<="9")?+ch:GUION]) : ANG[ch==="A"?10: ch==="D"?11: (ch>="0"&&ch<="9")?+ch:0];
+  const w=grande?5:3, b0=grande?16:4;
+  for(let r=0;r<7;r++) for(let k=0;k<w;k++) if(f[r]&(b0>>k)) px(x+k,y+r,c);
+}
+function textoP(px,P,j,t,c){ t=String(t||""); if(!t) return; if(t.length<2) caracterP(px,P.PX[j]+P.centro,P.PY,t[0],P.grande,c); else { caracterP(px,P.PX[j],P.PY,t[0],P.grande,c); caracterP(px,P.PX[j]+P.paso,P.PY,t[1],P.grande,c); } }
+function rectP(px,x,y,w,h,c){ for(let i=0;i<w;i++) for(let k=0;k<h;k++) px(x+i,y+k,c); }
+function dibujarPuntos(px,P,st){
+  const col=[CP.A,CP.B], k=st.cur||0, gm=(st.games&&st.games[k])||[0,0], sets=st.sets||[0,0], fin=!!st.fin, pts=st.pts||["0","0"];
+  for(let j=0;j<2;j++){
+    if(fin){ textoP(px,P,j,String(sets[j]|0),col[j]); if(st.win===j) rectP(px,P.GANX[j],P.SAQY,P.GANL,1,CP.SAQ); }
+    else{ textoP(px,P,j,pts[j]||"0",col[j]); if((st.srv|0)===j) rectP(px,P.SAQX[j],P.SAQY,P.SAQL,1,CP.SAQ); if(sets[j]) rectP(px,P.SETX[j],P.SETY,P.SETW,P.SETH,col[j]); }
+    caracterP(px,P.GX[j],P.GY,String(Math.min(gm[j]|0,9)),P.gGrande,CP.JUE);
+  }
+  const oro=!fin && !st.tb && st.na && pts[0]==="40" && pts[1]==="40";
+  if(oro) rectP(px,P.ORO[0],P.ORO[1],P.ORO[2],P.ORO[3],CP.SAQ);
+  else rectP(px,P.RAYA[0],P.RAYA[1],P.RAYA[2],P.RAYA[3], st.tb&&!fin?CP.TB:CP.RAYA);
+}
+
+function pintar(st,hw,o){ // o: {red:'ok'|'wifi', msg:[d0,d1]|null, ipMs:null|ms, ota:null|0..100}
+  const g=GEOM[hw]; const L=new Uint8Array(g.W*g.H*3);
+  const px=(x,y,c)=>{ if(x<0||y<0||x>=g.W||y>=g.H) return; const i=(y*g.W+x)*3; L[i]=c[0];L[i+1]=c[1];L[i+2]=c[2]; };
+  const dig=(x,y,d,c)=>{ if(d>GUION) d=9; const f=g.F[d]; for(let r=0;r<f.length;r++) for(let k=0;k<5;k++) if(f[r]&(16>>k)) px(x+k,y+r,c); };
+  const digito=(p,d,c)=>dig(g.X[p],g.Y[p],d,c);
+  if(o.ota!=null){ const az=[0,140,255], p=o.ota;
+    dig(g.XC[0],g.YC,p>=100?GUION:Math.floor(p/10),az); dig(g.XC[1],g.YC,p>=100?GUION:p%10,az); px(g.XE,g.YE,az); return L; }
+  if(o.ipMs!=null && o.ipMs<MS_IP){
+    const t=String(st.ip||"0.0.0.0"), YT=(g.H-8)>>1; let w=0; for(const ch of t) w+= ch==="."?3:6;
+    let x=g.W-Math.floor(o.ipMs*(w+g.W)/MS_IP);
+    for(const ch of t){
+      if(ch==="."){ for(let dx=0;dx<2;dx++) for(let y=6;y<8;y++) px(x+dx,YT+y,INFO); }
+      else if(ch>="0"&&ch<="9"){ const f=D8[+ch]; for(let r=0;r<8;r++) for(let k=0;k<5;k++) if(f[r]&(16>>k)) px(x+k,YT+r,INFO); }
+      x+= ch==="."?3:6;
+    }
+    return L;
+  }
+  const P=GP[hw];
+  if(o.txt && esPuntos(st)){ textoP(px,P,0,o.txt[0],CP.SAQ); textoP(px,P,1,o.txt[1],CP.SAQ); }   // aviso AD / 40 al cambiar ventaja
+  else if(o.msg){ dig(g.XC[0],g.YC,o.msg[0],INFO); dig(g.XC[1],g.YC,o.msg[1],INFO); }
+  else if(esPuntos(st)){ dibujarPuntos(px,P,st); px(P.E[0],P.E[1], o.red==="ok"?[0,255,0]:o.red==="nube"?[255,160,0]:[255,0,0]); return L; }
+  else{
+    const C=PAL[Math.min(5,Math.max(0,(st.pal||1)-1))];
+    const k=st.cur||0, gm=(st.games&&st.games[k])||[0,0], sets=st.sets||[0,0];
+    const fin=!!st.fin, tb=!!st.tb&&!fin;
+    for(let j=0;j<2;j++){
+      const p=j?4:0;
+      if(tb){
+        const pts=parseInt(st.pts&&st.pts[j])||0;
+        digito(p,pts%10,C[3]);
+        const xp=g.X[p]+5<g.W?g.X[p]+5:g.X[p]-1, yb=g.Y[p]+g.AD-1;
+        if(pts>=10) px(xp,yb,C[3]); if(pts>=20) px(xp,yb-2,C[3]);
+      } else digito(p,Math.min(gm[j]|0,9),C[0]);
+    }
+    digito(1,sets[0]|0, fin&&st.win===0?C[4]:C[1]);
+    digito(2,k+1, fin?C[4]:C[2]);
+    digito(3,sets[1]|0, fin&&st.win===1?C[4]:C[1]);
+  }
+  px(g.XE,g.YE, o.red==="ok"?[0,255,0]:[255,0,0]);
+  return L;
+}
+window.tourPintar=pintar;   // para pruebas
+
+
+
+// ======================================================================
+// CANCHAS Y RUTA (mismas posiciones y orden que paseo-britania.html)
+// ======================================================================
+const M=.2812,ROT=8.5*Math.PI/180,PH=17.7;
+const X=x=>(x-388.5)*M,Z=y=>(y-480)*M;
+const CANCHAS=[[606.3,367.8],[554.3,355.8],[502,343.3],[585.8,496.8],[533.8,484.8],[481.8,475.3],[382.3,496.8],[314.3,507.8],[241.3,520.8,1],[173.8,528.3,1],[195.3,400.8],[262.8,392.3],[334.8,379.3],[402.3,367.8]]
+  .map(([x,y,arena],i)=>({n:i+1,x:X(x),z:Z(y),arena:!!arena,pw:i<6?7.65:8.7}));
+const RUTA=[3,2,1,6,5,4,7,8,9,10,11,12,13,14];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MODOS={1:"1 set a 6",2:"1 set a 8",3:"2 de 3",4:"2 de 3, 3.º muerte súbita a 7",5:"2 de 3, 3.º muerte súbita a 10"};
+
+// ======================================================================
+// DATOS EN VIVO (tablero del club)
+// ======================================================================
+const SRV=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).get("srv"))||"https://marcadores-club.andymexico58.workers.dev", OFF=75000;   // ?srv= solo para pruebas locales
+let courts={}, skew=0, es=null;
+const idC=n=>"C"+String(n).padStart(2,"0");
+const enLinea=k=>!!(k&&k.ts&&(Date.now()+skew-k.ts)<OFF);
+const basico=k=>!!(k&&k.state&&GEOM[k.state.hw]);
+const vistaC={};   // por cancha: avisos y pulsaciones que se ven en el display
+function recibir(k,inicial){
+  const p=courts[k.c]&&courts[k.c].state, st=k.state, v=vistaC[k.c]||(vistaC[k.c]={});
+  if(st&&p&&!inicial&&st.boot===p.boot){
+    const ahora=performance.now();
+    if(st.modo&&p.modo&&st.modo!==p.modo){ v.msg=[GUION,st.modo]; v.msgHasta=ahora+1500; pulsar(k.c,5); }
+    else if(st.br&&p.br&&st.br!==p.br){ v.msg=[Math.floor(st.br/10),st.br%10]; v.msgHasta=ahora+1500; pulsar(k.c,3); }
+    if(st.conteo&&p.conteo&&st.conteo!==p.conteo){ v.msg=st.conteo==="puntos"?[1,5]:[0,6]; v.msgHasta=ahora+1500; pulsar(k.c,5); }
+    else if(esPuntos(st)&&esPuntos(p)&&!!st.na!==!!p.na){ v.txt=st.na?["40","40"]:["AD","AD"]; v.txtHasta=ahora+1500; pulsar(k.c,2); }
+    if(st.pal&&p.pal&&st.pal!==p.pal) pulsar(k.c,2);
+    const av=(s,j)=>JSON.stringify([s.games,s.sets,(s.pts||[])[j]]);
+    const sumA=s=>((s.sets||[0])[0]|0)*100+(((s.games||[])[s.cur|0]||[0])[0]|0)*10, sumB=s=>((s.sets||[0,0])[1]|0)*100+(((s.games||[])[s.cur|0]||[0,0])[1]|0)*10;
+    const cero=s=>!(s.games||[]).flat().some(x=>x)&&!(s.sets||[]).some(x=>x);
+    if(cero(st)&&!cero(p)) pulsar(k.c,4);
+    else if(sumA(st)>sumA(p)||((st.pts||[])[0]!==(p.pts||[])[0]&&sumB(st)===sumB(p)&&(st.pts||[])[1]===(p.pts||[])[1])) pulsar(k.c,0);
+    else if(sumB(st)>sumB(p)||((st.pts||[])[1]!==(p.pts||[])[1]&&sumA(st)===sumA(p))) pulsar(k.c,1);
+  }
+  courts[k.c]=k;
+}
+async function cargar(){
+  const r=await fetch(SRV+"/api/marcadores",{cache:"no-store"}); const d=await r.json();
+  skew=(d.now||Date.now())-Date.now(); for(const c in d.courts) recibir(d.courts[c],true); vivo(true); pintarParadas(); cambioDatos();
+}
+function conectar(){
+  try{es&&es.close()}catch(e){}
+  es=new EventSource(SRV+"/api/stream");
+  es.addEventListener("snap",e=>{const d=JSON.parse(e.data); skew=d.now-Date.now(); for(const c in d.courts) recibir(d.courts[c],true); vivo(true); pintarParadas(); cambioDatos();});
+  es.addEventListener("upd",e=>{const v=JSON.parse(e.data); recibir(v,false); pintarParadas(); cambioDatos();});
+  es.addEventListener("seen",e=>{const d=JSON.parse(e.data); if(courts[d.c]){Object.assign(courts[d.c],d); cambioDatos();}});
+  es.onopen=()=>vivo(true); es.onerror=()=>vivo(false);
+}
+function vivo(on){
+  const n=RUTA.filter(n=>basico(courts[idC(n)])&&enLinea(courts[idC(n)])).length, t=RUTA.filter(n=>basico(courts[idC(n)])).length;
+  $("vivo").classList.toggle("on",on);
+  $("vivoTxt").textContent=on?`en vivo · ${n} de ${t} marcadores básicos con señal`:"reconectando…";
+}
+async function arrancarDatos(){ try{ await cargar(); conectar(); }catch(e){ vivo(false); $("vivoTxt").textContent="sin conexión con el tablero; reintentando…"; setTimeout(arrancarDatos,6000); } }
+setInterval(()=>{ vivo(es&&es.readyState===1); cambioDatos(); },5000);
+
+// ======================================================================
+// MARCADOR EN ISOMÉTRICO: carcasa, display, botones y reflejo
+// Unidades en milímetros sobre cada cara; ex = eje del ancho, ez = fondo
+// ======================================================================
+const CAJA={
+  "ws2812b-8x32":{w:360,h:170,d:80,disp:[20,18,320,80],bot:[[0,130],[1,130],[2,130],[3,130],[4,130],[5,130]].map(([i,y])=>[20+(320/6)*(i+.5),y]),r:15},
+  "ws2812b-16x16":{w:220,h:300,d:80,disp:[30,20,160,160],bot:[[0,205],[1,205],[2,205],[3,255],[4,255],[5,255]].map(([i,y])=>[30+(160/3)*(i%3+.5),y]),r:14}};
+// GPIO18 A, GPIO23 B, GPIO14 colores/saque, GPIO19 intensidad, GPIO34 reinicio, GPIO39 modo
+const BOT=[{c:"#e23b3b",t:"A",g:"GPIO18"},{c:"#2fbf57",t:"B",g:"GPIO23"},{c:"#f5b914",t:"COLOR",g:"GPIO14"},{c:"#2f7fe0",t:"BRILLO",g:"GPIO19"},{c:"#e9ecef",t:"REINICIO",g:"GPIO34"},{c:"#3b4048",t:"MODO",g:"GPIO39"}];
+const pulsos={};   // "C07:0" -> hasta cuándo se ve hundido
+function pulsar(c,i){ pulsos[c+":"+i]=performance.now()+420; }
+const EX=[Math.cos(14*Math.PI/180),Math.sin(14*Math.PI/180)], EZ=[.58,-.36];
+
+const cv=$("lienzo"), g=cv.getContext("2d");
+let DPR=1, CW=0, CH=0;
+function medir(){ DPR=Math.min(2,window.devicePixelRatio||1); const r=cv.getBoundingClientRect(); CW=r.width; CH=r.height; cv.width=Math.round(CW*DPR); cv.height=Math.round(CH*DPR); }
+new ResizeObserver(medir).observe(cv);
+
+// Display plano (una imagen por estado), con el brillo de cada LED
+const planos={};
+function planoLED(c,hw,L,br,apagado){
+  const G=GEOM[hw], k=22, clave=c+hw+(apagado?1:0)+br+L.join(",");
+  if(planos[c]&&planos[c].clave===clave) return planos[c].img;
+  const im=document.createElement("canvas"); im.width=G.W*k; im.height=G.H*k; const q=im.getContext("2d");
+  q.fillStyle="#050607"; q.fillRect(0,0,im.width,im.height);
+  const f=apagado?.28:.5+.5*Math.min(1,Math.max(0,((br||30)-10)/50)), r=k*.38;
+  for(let y=0;y<G.H;y++) for(let x=0;x<G.W;x++){
+    const i=(y*G.W+x)*3, R=L[i],Gg=L[i+1],B=L[i+2];
+    if(R|Gg|B){ const col=`rgb(${R*f|0},${Gg*f|0},${B*f|0})`; q.shadowColor=col; q.shadowBlur=k*.8*f; q.fillStyle=col; }
+    else { q.shadowBlur=0; q.fillStyle="#17191e"; }
+    q.beginPath(); q.arc(x*k+k/2,y*k+k/2,r,0,6.2832); q.fill();
+  }
+  planos[c]={clave,img:im}; return im;
+}
+
+function dibujarMarcador(q,c,hw,L,br,apagado,S,ox,oy,ahora,espejo){
+  const B=CAJA[hw], {w,h,d}=B, s=S/1000, sg=espejo?-1:1;
+  // punto de pantalla de (x, y, z) en mm; y hacia arriba desde la base; el reflejo voltea y
+  const P=(x,y,z)=>[ox+s*(x*EX[0]+z*EZ[0]), oy+s*(x*EX[1]+z*EZ[1])-sg*s*y];
+  const cara=(o,ax,ay)=>q.setTransform(DPR*s*ax[0],DPR*s*ax[1],DPR*s*ay[0],DPR*s*ay[1],DPR*o[0],DPR*o[1]);
+  const V=[0,sg];   // eje vertical de una cara, hacia abajo (hacia arriba en el reflejo)
+  let gr;
+  if(!espejo){ cara(P(0,h,0),EX,EZ); gr=q.createLinearGradient(0,0,0,d); gr.addColorStop(0,"#3a414b"); gr.addColorStop(1,"#2b3139"); q.fillStyle=gr; q.fillRect(0,0,w,d); }   // techo
+  cara(P(w,h,0),EZ,V); gr=q.createLinearGradient(0,0,d,0); gr.addColorStop(0,"#1c2026"); gr.addColorStop(1,"#15181d"); q.fillStyle=gr; q.fillRect(0,0,d,h);                 // costado derecho
+  cara(P(0,h,0),EX,V); gr=q.createLinearGradient(0,0,0,h); gr.addColorStop(0,"#2a3038"); gr.addColorStop(1,"#20252c"); q.fillStyle=gr; q.fillRect(0,0,w,h);                  // frente
+  q.strokeStyle="rgba(255,255,255,.09)"; q.lineWidth=2; q.strokeRect(1,1,w-2,h-2);
+  const [dx,dy,dw,dh]=B.disp; q.fillStyle="#0b0d10"; q.fillRect(dx-6,dy-6,dw+12,dh+12);
+  q.drawImage(planoLED(c,hw,L,br,apagado),dx,dy,dw,dh);
+  q.fillStyle="rgba(255,255,255,.035)"; q.beginPath(); q.moveTo(dx,dy); q.lineTo(dx+dw*.55,dy); q.lineTo(dx+dw*.3,dy+dh); q.lineTo(dx,dy+dh); q.fill();   // brillo del acrílico
+  // botones arcade: bisel en la cara y tapa que sobresale hacia el frente
+  const puntos=esPuntos((courts[c]||{}).state);
+  B.bot.forEach(([bx,by],i)=>{
+    const b=BOT[i], hund=(pulsos[c+":"+i]||0)>ahora, alto=hund?3:9;
+    cara(P(0,h,0),EX,V); q.fillStyle="#0f1114"; q.beginPath(); q.arc(bx,by,B.r+5,0,6.2832); q.fill();
+    for(let k=0;k<=alto;k+=1.5){ const o=P(bx,h-by,-k); q.setTransform(DPR*s*EX[0],DPR*s*EX[1],0,DPR*s*sg,DPR*o[0],DPR*o[1]);
+      q.fillStyle=k<alto?sombra(b.c):b.c; q.beginPath(); q.arc(0,0,B.r,0,6.2832); q.fill(); }
+    const o=P(bx,h-by,-alto); q.setTransform(DPR*s*EX[0],DPR*s*EX[1],0,DPR*s*sg,DPR*o[0],DPR*o[1]);
+    q.fillStyle="rgba(255,255,255,.35)"; q.beginPath(); q.ellipse(-B.r*.3,-B.r*.35,B.r*.45,B.r*.25,-.5,0,6.2832); q.fill();
+    cara(P(0,h,0),EX,V); q.fillStyle="#c9ced6"; q.font="700 9px 'Space Grotesk',Inter,Arial"; q.textAlign="center"; q.textBaseline="top";
+    q.fillText(i===2&&puntos?"SAQUE":b.t,bx,by+B.r+7);
+  });
+  q.setTransform(1,0,0,1,0,0);
+}
+function sombra(hex){ const n=parseInt(hex.slice(1),16); const f=.55; return `rgb(${(n>>16&255)*f|0},${(n>>8&255)*f|0},${(n&255)*f|0})`; }
+
+// El marcador sobre un piso brillante, con su reflejo
+function escena(c,hw,L,br,apagado,alfa,desliza,ahora){
+  const B=CAJA[hw], ancho=B.w*EX[0]+B.d*EZ[0], alto=B.h-B.d*EZ[1]+B.w*EX[1];
+  const s=Math.min(CW*.6/ancho, CH*.42/alto), S=s*1000;
+  const ox=CW/2-s*ancho/2+desliza, oy=CH*.6-s*B.w*EX[1]/2;
+  g.save();
+  g.globalAlpha=alfa*.18; dibujarMarcador(g,c,hw,L,br,apagado,S,ox,oy,ahora,true);
+  // el reflejo se desvanece hacia abajo
+  g.setTransform(DPR,0,0,DPR,0,0); g.globalAlpha=alfa;
+  const y0=oy-s*B.d*.2, gf=g.createLinearGradient(0,y0,0,y0+s*B.h*.9); gf.addColorStop(0,"rgba(12,15,20,0)"); gf.addColorStop(1,"rgba(12,15,20,1)");
+  g.fillStyle=gf; g.fillRect(ox-20,y0,s*ancho+40,s*B.h+s*B.w*EX[1]+40);
+  g.globalAlpha=alfa; dibujarMarcador(g,c,hw,L,br,apagado,S,ox,oy,ahora,false);
+  g.restore(); g.setTransform(1,0,0,1,0,0);
+}
+
+// ======================================================================
+// MAPA DE LA RUTA
+// ======================================================================
+const xs=CANCHAS.map(c=>c.x), zs=CANCHAS.map(c=>c.z), pad=12;
+const vb=[Math.min(...xs)-10-pad, Math.min(...zs)-PH-pad, Math.max(...xs)-Math.min(...xs)+20+2*pad, Math.max(...zs)-Math.min(...zs)+2*PH+2*pad];
+function mapa(){
+  const rect=c=>`<g transform="translate(${c.x.toFixed(1)} ${c.z.toFixed(1)}) rotate(8.5)"><rect x="${-c.pw}" y="${-PH}" width="${2*c.pw}" height="${2*PH}" rx="1.5" fill="${c.arena?'#3a6b3f':'#2d5d74'}" id="mc${c.n}"/><rect x="-5.49" y="-11.89" width="10.97" height="23.77" fill="none" stroke="#e8eef2" stroke-width=".5"/><line x1="-6" y1="0" x2="6" y2="0" stroke="#e8eef2" stroke-width=".6"/></g>`;
+  const num=c=>`<text x="${c.x.toFixed(1)}" y="${(c.z+3.2).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" font-family="Space Grotesk,Arial" fill="#fff" id="mt${c.n}">${c.n}</text>`;
+  const ruta=RUTA.map(n=>CANCHAS[n-1]).map(c=>`${c.x.toFixed(1)},${c.z.toFixed(1)}`).join(" ");
+  $("svgMapa").setAttribute("viewBox",vb.map(v=>v.toFixed(1)).join(" "));
+  $("svgMapa").innerHTML=CANCHAS.map(rect).join("")+`<polyline points="${ruta}" fill="none" stroke="#ffc21a" stroke-width="1.6" stroke-dasharray="3 2.4" opacity=".75"/>`+CANCHAS.map(num).join("")+`<circle id="yo" r="3.4" fill="#ffc21a" stroke="#14110a" stroke-width="1"/>`;
+}
+mapa();
+
+// ======================================================================
+// EL TOUR: intro, 14 paradas y cierre
+// ======================================================================
+const T_INTRO=4500, T_VIVO=9000, T_OTRO=4500, T_PASO=1300;
+let lista=RUTA.slice(), idx=-1, tIni=performance.now(), tPaso=0, pausa=false, anterior=null;
+const canchaDe=n=>courts[idC(n)];
+const durDe=n=>(basico(canchaDe(n))?T_VIVO:T_OTRO);
+function pintarParadas(){
+  $("paradas").innerHTML=RUTA.map(n=>`<button data-n="${n}" class="${basico(canchaDe(n))&&enLinea(canchaDe(n))?"vivo":""} ${lista[idx]===n?"act":""}" aria-label="Cancha ${n}">${n}</button>`).join("");
+}
+$("paradas").addEventListener("click",e=>{ const b=e.target.closest("button[data-n]"); if(!b) return; const n=+b.dataset.n; if(!lista.includes(n)){ $("soloVivo").checked=false; lista=RUTA.slice(); } ir(lista.indexOf(n)); });
+function ir(i){
+  $("intro").classList.add("oculto");
+  anterior=idx>=0?lista[idx]:null; idx=Math.max(0,Math.min(lista.length-1,i)); tIni=performance.now(); tPaso=tIni;
+  pintarParadas(); rotulo();
+}
+function siguiente(){ if(idx>=lista.length-1){ terminar(); return; } ir(idx+1); }
+function terminar(){ pausa=true; tPausa=performance.now(); $("bPlay").textContent="▶ Reproducir"; $("cierre").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"}); }
+$("bSig").onclick=()=>siguiente();
+$("bAnt").onclick=()=>ir(idx-1);
+let tPausa=0;
+$("bPlay").onclick=()=>{ pausa=!pausa; $("bPlay").textContent=pausa?"▶ Reproducir":"⏸ Pausar"; $("bPlay").setAttribute("aria-label",pausa?"Reproducir":"Pausar");
+  if(pausa) tPausa=performance.now(); else { if(tPausa) tIni+=performance.now()-tPausa; tPausa=0; if(idx<0) ir(0); } };
+$("bOtra").onclick=()=>{ pausa=false; tPausa=0; $("bPlay").textContent="⏸ Pausar"; window.scrollTo({top:0}); ir(0); };
+$("soloVivo").onchange=()=>{ const n=lista[idx]; lista=$("soloVivo").checked?RUTA.filter(n=>basico(canchaDe(n))):RUTA.slice(); if(!lista.length) lista=RUTA.slice(); idx=Math.max(0,lista.indexOf(n)); ir(idx); };
+document.addEventListener("keydown",e=>{ if(e.target.closest("input,video")) return; if(e.key==="ArrowRight") siguiente(); else if(e.key==="ArrowLeft") ir(idx-1); else if(e.key===" "){ e.preventDefault(); $("bPlay").click(); } });
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) tPausaOculta=performance.now(); else if(tPausaOculta){ tIni+=performance.now()-tPausaOculta; tPausaOculta=0; } });
+let tPausaOculta=0;
+
+function frase(st){
+  const k=st.cur|0, gm=(st.games&&st.games[k])||[0,0], ss=st.sets||[0,0];
+  if(st.fin) return `Partido terminado · sets <span class="r">${ss[0]}</span>-<span class="v">${ss[1]}</span> · ganó ${st.win===0?'<span class="r">A</span>':'<span class="v">B</span>'}`;
+  if(esPuntos(st)) return `Puntos <span class="r">${esc((st.pts||[])[0]||"0")}</span>-<span class="v">${esc((st.pts||[])[1]||"0")}</span> · juegos ${gm[0]}-${gm[1]} · set ${k+1}${ss[0]||ss[1]?` · sets ${ss[0]}-${ss[1]}`:""} · saca ${st.srv?'<span class="v">B</span>':'<span class="r">A</span>'}`;
+  if(st.tb) return `Tie-break <span class="r">${esc((st.pts||[])[0]||0)}</span>-<span class="v">${esc((st.pts||[])[1]||0)}</span> · juegos ${gm[0]}-${gm[1]} · set ${k+1}`;
+  return `Juegos <span class="r">${gm[0]}</span>-<span class="v">${gm[1]}</span> · set ${k+1}${ss[0]||ss[1]?` · sets ${ss[0]}-${ss[1]}`:""}`;
+}
+function consejo(st,on){
+  if(!on) return "Sin señal en este momento: el display muestra lo último que reportó.";
+  const p=st.pts||[];
+  if(esPuntos(st)){
+    if(st.fin) return "Al terminar, cada lado muestra sus sets y la raya amarilla marca al ganador.";
+    if(st.tb) return "Tie-break: la raya del centro se pone cian y los puntos se cuentan 1, 2, 3…";
+    if(p.includes("AD")) return "AD aparece del lado de quien va arriba; el otro conserva su 40.";
+    if(st.na&&p[0]==="40"&&p[1]==="40") return "Punto de oro: el centro amarillo avisa que el siguiente punto gana el juego.";
+    return "Rojo: puntos de A · verde: puntos de B · blanco: juegos · raya amarilla: quién saca.";
+  }
+  if(st.fin) return "Partido terminado: los sets del ganador y el centro quedan en amarillo.";
+  if(st.tb) return "Tie-break: los extremos muestran los puntos; pasando de 9 se enciende un punto para la decena.";
+  return "A los extremos los juegos de A y B, junto a ellos sus sets y al centro el set que se juega.";
+}
+function rotulo(){
+  const n=lista[idx]; if(n==null) return;
+  const k=canchaDe(n), st=k&&k.state, bas=basico(k), on=enLinea(k), pos=RUTA.indexOf(n)+1;
+  let chip, cuerpo;
+  if(!bas){
+    chip=`<span class="chip">sin marcador básico en línea</span>`;
+    cuerpo=`<div class="marca">Aquí va un marcador 8x32 o 16x16.</div><div class="tip">Cuando se conecte, el tour lo mostrará en vivo como a los demás.</div>`;
+  } else {
+    chip=!on?`<span class="chip bad">sin señal</span>`:st.fin?`<span class="chip">terminado</span>`:`<span class="chip ok">en vivo</span>`;
+    if(on&&st.tb&&!st.fin) chip+=`<span class="chip tb">tie-break</span>`;
+    const a=st.a||(k.assign&&k.assign.a)||"Jugador A", b=st.b||(k.assign&&k.assign.b)||"Jugador B";
+    cuerpo=`<div class="marca"><span class="r">${esc(a)}</span> vs <span class="v">${esc(b)}</span> · ${frase(st)}</div>
+      <div class="tip">${consejo(st,on)}${st.modo?` · Modo ${st.modo}: ${MODOS[st.modo]||""}`:""}</div>`;
+  }
+  const tipo=bas?st.hw.replace("ws2812b-",""):"8x32";
+  $("rotulo").innerHTML=`<div class="ceja">Parada ${pos} de 14 · marcador ${tipo}${esPuntos(st)?" · cuenta puntos":bas?" · cuenta juegos":""}</div><h2>Cancha ${n}${chip}</h2>${cuerpo}`;
+  CANCHAS.forEach(c=>{ const r=$("mc"+c.n); if(r) r.setAttribute("stroke", c.n===n?"#ffc21a":"none"), r.setAttribute("stroke-width","1.6"); });
+}
+let ultimoRotulo=0;
+function cambioDatos(){ const t=performance.now(); if(t-ultimoRotulo>400){ ultimoRotulo=t; rotulo(); } }
+
+// Lo que muestra el display de la cancha n ahora
+function display(n,ahora){
+  const c=idC(n), k=courts[c], v=vistaC[c]||{};
+  if(!basico(k)) return {hw:"ws2812b-8x32",L:new Uint8Array(32*8*3),br:30,apagado:true,c};
+  const st=k.state, on=enLinea(k);
+  const msg=v.msgHasta>ahora?v.msg:null, txt=v.txtHasta>ahora?v.txt:null;
+  const ota=on&&/^(descargando|subiendo)/.test(st.ota||"")?100:null;
+  return {hw:st.hw,L:pintar(st,st.hw,{red:on?"ok":"wifi",msg,txt,ota}),br:st.br,apagado:!on,c};
+}
+
+function cuadro(ahora){
+  if(!CW){ requestAnimationFrame(cuadro); return; }
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height);
+  // piso
+  const pisoY=CH*.62; const gp=g.createLinearGradient(0,pisoY*DPR,0,cv.height); gp.addColorStop(0,"rgba(40,52,68,.0)"); gp.addColorStop(.02,"rgba(40,52,68,.45)"); gp.addColorStop(1,"rgba(10,12,16,.9)");
+  g.fillStyle=gp; g.fillRect(0,pisoY*DPR,cv.width,cv.height);
+  if(idx<0){
+    // mientras está la presentación, un marcador de muestra de fondo, apagado
+    const d={hw:"ws2812b-8x32",L:new Uint8Array(768),br:30,apagado:true,c:"intro"};
+    escena(d.c,d.hw,d.L,d.br,d.apagado,.55,0,ahora);
+    if(!pausa && ahora-tIni>T_INTRO) ir(0);
+  } else {
+    const n=lista[idx], dur=durDe(n), t=ahora-tIni;
+    const p=Math.min(1,(ahora-tPaso)/T_PASO), e=1-Math.pow(1-p,3);
+    if(anterior!=null && p<1){ const a=display(anterior,ahora); escena(a.c,a.hw,a.L,a.br,a.apagado,1-e,-e*CW*.25,ahora); }
+    const d=display(n,ahora); escena(d.c,d.hw,d.L,d.br,d.apagado,anterior!=null?e:1,(1-e)*CW*.25,ahora);
+    // punto del mapa: camina de la cancha anterior a la actual
+    const A=CANCHAS[(anterior??n)-1], Bc=CANCHAS[n-1], yo=$("yo");
+    if(yo){ yo.setAttribute("cx",(A.x+(Bc.x-A.x)*e).toFixed(2)); yo.setAttribute("cy",(A.z+(Bc.z-A.z)*e).toFixed(2)); }
+    const tv=pausa&&tPausa?tPausa-tIni:t;
+    $("barraI").style.width=((idx+Math.min(1,tv/dur))/lista.length*100).toFixed(2)+"%";
+    if(!pausa && !document.hidden && t>dur) siguiente();
+  }
+  requestAnimationFrame(cuadro);
+}
+document.fonts&&document.fonts.ready.then(()=>{ for(const k in planos) delete planos[k]; });
+medir(); arrancarDatos(); requestAnimationFrame(cuadro);
+window.TOUR={ir,get idx(){return idx},get lista(){return lista},courts};
+}
+</script>
+</body>
+</html>
