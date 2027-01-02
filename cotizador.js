@@ -3,8 +3,8 @@
    (la misma de inversion.html); los costos van cifrados. */
 (()=>{
 const CIFRADO={"salt": "SKUckkRKyn71cyZHijrFVg==", "iv": "kLypmCnkj1XN0z6B", "it": 250000, "ct": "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"};
-const MAPA={basico:'basico',normal:'normal',hub75:'hub75',graf1:'graf1',graf2:'graf2',hub22:'h22',hub64:'h64'};
-const ORDEN=['basico','normal','hub75','graf1','graf2','hub22','hub64'];
+const MAPA={basico:'basico',hubp5:'hubp5',normal:'normal',hub75:'hub75',graf1:'graf1',graf2:'graf2',hub22:'h22',hub64:'h64'};
+const ORDEN=['basico','hubp5','normal','hub75','graf1','graf2','hub22','hub64'];
 const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const fmt=n=>'$'+Math.round(n).toLocaleString('es-MX');
 const fmt2=n=>'$'+n.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -64,7 +64,7 @@ let actual=null,clave='',previo=null;
 function pintaTotal(conDelta){const t=total(),$v=document.getElementById('cz-v');$v.textContent=fmt(t);
   const d=document.getElementById('cz-d');if(conDelta&&previo!=null&&Math.abs(t-previo)>=.5){const x=t-previo;d.innerHTML=`<span style="color:${x>0?'#c0262d':'#15803d'}">${x>0?'▲ +':'▼ −'}${fmt(Math.abs(x))}</span>`;$v.classList.remove('cz-pulso');void $v.offsetWidth;$v.classList.add('cz-pulso')}else if(!conDelta)d.textContent='';
   previo=t;const pc=pantallaClub(),c=actual&&P.C[actual-1];
-  document.getElementById('cz-s').innerHTML=(c?`${c.nm||('Cancha '+c.n)}: ${P.MD[c.md].t} ${fmt2(costo(c.md))}<br>`:'')+`${P.C.length} marcadores${pc.n?` + ${pc.n} pantalla del club ${fmt(pc.t)}`:''}`;tot.hidden=false;if(pan.classList.contains('abierto'))pintaPanel();}
+  document.getElementById('cz-s').innerHTML=(c?`${c.nm||('Cancha '+c.n)}: ${P.MD[c.md].t} ${costo(c.md)?fmt2(costo(c.md)):'(precio por definir)'}<br>`:'')+`${P.C.length} marcadores${pc.n?` + ${pc.n} pantalla del club ${fmt(pc.t)}`:''}`;tot.hidden=false;if(pan.classList.contains('abierto'))pintaPanel();}
 
 // ---- Desglose para socios e inversionistas ----
 const NEG0={margen:60,eng:20,plazo:36,tasaC:24,banco:70,tasaB:17.66,aper:2,plazoB:36,com:8,fund:60,isr:30,clubes:10};
@@ -125,17 +125,17 @@ function texPlaca(c,adm){const cv=document.createElement('canvas');cv.width=512;
 function ponPlaca(c){const adm=!!D,b=c.bd;if(!b||!window.THREE)return;const u=b.userData;if(u.czP&&u.czA===adm)return;
   [u.czP,u.czB].forEach(o=>{if(!o)return;b.remove(o);o.geometry.dispose();if(o.material.map)o.material.map.dispose();o.material.dispose()});
   const m=P.MD[c.md]||{w:.34,h:.1,d:.09},d=m.d||.09,pw=Math.min(m.w*.9,.36),ph=pw/4,inc=.5;
-  const base=new THREE.Mesh(new THREE.BoxGeometry(pw+.012,.012,d*.9),new THREE.MeshLambertMaterial({color:0x1d1f22}));base.position.set(0,m.h/2+.006,0);
+  const base=new THREE.Mesh(new THREE.BoxGeometry(pw+.012,.012,d*.9),new THREE.MeshLambertMaterial({color:0x1d1f22}));base.position.set(0,m.h/2+(m.mi||0)+.006,0);
   const me=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:texPlaca(c,adm)}));
-  me.position.set(0,m.h/2+.012+Math.cos(inc)*ph/2,-Math.sin(inc)*ph/2+d*.25);me.rotation.x=-inc;
+  me.position.set(0,m.h/2+(m.mi||0)+.012+Math.cos(inc)*ph/2,-Math.sin(inc)*ph/2+d*.25);me.rotation.x=-inc;
   b.add(base);b.add(me);u.czP=me;u.czB=base;u.czA=adm;}
 function placas(){requestAnimationFrame(placas);if(!window.PASEO||!P.C)return;P.C.forEach(c=>{if(c.bd&&(!c.bd.userData.czP||c.bd.userData.czA!==!!D))ponPlaca(c)})}
 requestAnimationFrame(placas);
 
-function pregunta(n){actual=n;const c=P.C[n-1];document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;ask.hidden=false;pintaTotal(false);}
+function pregunta(n){actual=n;const c=P.C[n-1];document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · actual: ${P.MD[c.md].t} (${costo(c.md)?fmt2(costo(c.md)):'precio por definir'})`;ask.hidden=false;pintaTotal(false);}
 function cerrar(){ask.hidden=true;}
-function cambiar(dir){dir=dir===-1?-1:1;if(!actual)return;const c=P.C[actual-1],i=ORDEN.indexOf(c.md),sig=ORDEN[(i+dir+ORDEN.length)%ORDEN.length];P.setModel([actual],{md:sig});
-  document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · actual: ${P.MD[c.md].t} (${fmt2(costo(c.md))})`;pintaTotal(true);}
+function cambiar(dir){dir=dir===-1?-1:1;if(!actual)return;const c=P.C[actual-1],OR=ORDEN.filter(k=>P.MD[k]),i=OR.indexOf(c.md),sig=OR[(i+dir+OR.length)%OR.length];P.setModel([actual],{md:sig});
+  document.getElementById('cz-q').textContent=`${c.nm||('Cancha '+c.n)}${serie(c.n)?' · '+serie(c.n):''} · actual: ${P.MD[c.md].t} (${costo(c.md)?fmt2(costo(c.md)):'precio por definir'})`;pintaTotal(true);}
 document.getElementById('cz-si').onclick=()=>cambiar(1);document.getElementById('cz-ma').onclick=()=>cambiar(-1);
 document.getElementById('cz-no').onclick=()=>{cerrar();if(P.mode==='tour'){if(P.hold>0)P.hold=Math.min(P.hold,.3);P.setPlay(true)}};
 st.addEventListener('contextmenu',e=>{if(!ask.hidden){e.preventDefault();cambiar(1)}});

@@ -78,7 +78,8 @@ p{margin:0 0 10px;max-width:68ch}.note{font-size:14px}
 <section><h2>Metros de marcador a marcador</h2><table><thead><tr><th>Punto</th><th>Tramo</th><th>Acumulado</th></tr></thead><tbody id="tb"></tbody></table></section>
 <section><h2>Marcador de cada cancha</h2>
 <div id="ml"></div>
-<h2>Los siete modelos</h2>
+<h2>Los ocho modelos</h2>
+<p><b>Básico HUB75 P5 · 32×16 · mica 32×26.</b> Un solo display HUB75 en gabinete blanco de 32 × 16 cm, con mica de 32 × 26 y el logo del club arriba. El display puede ser P5 (64 × 32), P4 (80 × 40) o P2.5 (128 × 64): es el mismo gabinete. Nombres en azul, puntos de A en rojo y de B en verde, set en juego al centro.</p>
 <p><b>Básico.</b> Una matriz WS2812B de 8 × 32, de 10 × 34 × 9 cm. Azul en los extremos: juegos ganados. Naranja: sets ganados. Blanco al centro: set en juego.</p>
 <p><b>Normal.</b> Dos matrices de 8 × 32, una por jugador. Amarillo: sets ganados. Blanco: juegos ganados.</p>
 <p><b>HUB75.</b> Matriz fina con los nombres arriba y los juegos de cada jugador abajo, en azul y blanco.</p>
@@ -88,7 +89,7 @@ p{margin:0 0 10px;max-width:68ch}.note{font-size:14px}
 <p><b>HUB75 6×4.</b> 24 módulos de 16 × 32 cm, en 6 filas y 4 columnas: 320 × 240 LED en P4, con dígitos de unos 29 cm de alto. No va en el poste: se monta en pared, reja de acero o malla, al fondo o al lateral, con el borde inferior a 2 m del piso.</p>
 <p>En los cuatro modelos nuevos, el rojo marca los puntos, el celeste los sets terminados y el amarillo los juegos del set actual.</p>
 <table><thead><tr><th>Modelo</th><th>Alto</th><th>Ancho</th><th>Fondo</th></tr></thead><tbody id="sz"></tbody></table>
-<p class="note" style="margin:12px 0 28px">Medidas en centímetros, con carcasa. Solo las del Básico son medidas reales; las demás se estimaron de las fotos o del tamaño de los paneles. Con «Datos: En vivo», los nombres y el marcador vienen del marcador real de cada cancha y se ven igual con cualquiera de los siete modelos; una cancha sin marcador asignado dice «Sin partido».</p>
+<p class="note" style="margin:12px 0 28px">Medidas en centímetros, con carcasa. Solo las del Básico son medidas reales; las demás se estimaron de las fotos o del tamaño de los paneles. Con «Datos: En vivo», los nombres y el marcador vienen del marcador real de cada cancha y se ven igual con cualquiera de los ocho modelos; una cancha sin marcador asignado dice «Sin partido».</p>
 <h2>Cómo se calculan los metros</h2>
 <p>Todas las canchas miden lo mismo, así que esa medida reglamentaria fija la escala de todo el modelo. El paseo sigue las rayas límite de dobles: media cancha por lado, medio segundo de pausa en la raya de saque y alto frente al marcador del poste. Luego pasa a la cancha vecina y la recorre al revés, en culebra.</p>
 <dl><div><dt>Largo de una cancha</dt><dd>23.77 m</dd></div><div><dt>Ancho para dobles</dt><dd>10.97 m</dd></div><div><dt>Vuelta a una cancha</dt><dd id="d1"></dd></div><div><dt>Superficie de juego, 14 canchas</dt><dd id="d2"></dd></div><div><dt>Piso de las canchas</dt><dd>Cemento; la 9 y la 10, pasto sintético con arena</dd></div><div><dt>Recorrido completo</dt><dd id="d3"></dd></div></dl>
@@ -246,10 +247,16 @@ const led=(cols,rows,lit,k,mx,my)=>canvas(cols*k,rows*k,(g,w,h)=>{const m=k*(k<1
  for(const i in lit){const[x,y]=i.split(',');g.fillStyle=lit[i];g.fillRect(x*k+m,y*k+m,k-2*m,k-2*m);g.globalAlpha=.28;g.fillRect(x*k+1,y*k+1,k-2,k-2);g.globalAlpha=1}
  if(mx){g.fillStyle='#7f97a6';for(let x=mx;x<cols;x+=mx)g.fillRect(x*k-1,0,2,h);for(let y=my;y<rows;y+=my)g.fillRect(0,y*k-1,w,2)}});
 const glyph=(lit,rows,x0,y0,col)=>rows.split(' ').forEach((r,y)=>[...r].forEach((q,x)=>{if(q==='1')lit[(x0+x)+','+(y0+y)]=col}));
-const MD={basico:{t:'Básico',w:.34,h:.1,d:.09},normal:{t:'Normal',w:.34,h:.205,d:.09},hub75:{t:'HUB75',w:.66,h:.18,d:.09},
+const MD={basico:{t:'Básico',w:.34,h:.1,d:.09,mi:.09},hubp5:{t:'Básico HUB75 P5 · 32×16 · mica 32×26',w:.32,h:.16,d:.095,mi:.10},normal:{t:'Normal',w:.34,h:.205,d:.09,mi:.09},hub75:{t:'HUB75',w:.66,h:.18,d:.09,mi:.17},
  // Tableros gráficos: c×r LED, paneles de mx×my, k píxeles de textura por LED. Área activa = w-.02
- graf1:{t:'Gráfico 1',w:.66,h:.5,d:.09,c:64,r:48,mx:16,my:16,k:12},graf2:{t:'Gráfico 2',w:.66,h:.66,d:.09,c:64,r:64,mx:16,my:16,k:12},
- hub22:{t:'HUB75 2×2',w:.66,h:.34,d:.09,c:160,r:80,mx:80,my:40,k:7},hub64:{t:'HUB75 6×4',w:1.3,h:.98,d:.09,c:320,r:240,mx:80,my:40,k:4,wall:1,p:9,gap:16}};
+ graf1:{t:'Gráfico 1',w:.66,h:.5,d:.09,c:64,r:48,mx:16,my:16,k:12,mi:.17},graf2:{t:'Gráfico 2',w:.66,h:.66,d:.09,c:64,r:64,mx:16,my:16,k:12,mi:.17},
+ hub22:{t:'HUB75 2×2',w:.66,h:.34,d:.09,c:160,r:80,mx:80,my:40,k:7,mi:.17},hub64:{t:'HUB75 6×4',w:1.3,h:.98,d:.09,c:320,r:240,mx:80,my:40,k:4,wall:1,p:9,gap:16,mi:.33}};
+/* Mica con el logo del club arriba de cada marcador (se dibuja al cargar el logo) */
+const LOGO=new Image();LOGO.src='logos/britania.png';const micas=[];
+const micaTx=(w,h)=>{const e=document.createElement('canvas');e.width=512;e.height=Math.max(32,Math.round(512*h/w));const t=new T.CanvasTexture(e);
+ const pinta=()=>{const g=e.getContext('2d');g.fillStyle='#033dc9';g.fillRect(0,0,e.width,e.height);if(LOGO.naturalWidth){const lw=Math.min(e.width*.88,e.height*.82*LOGO.naturalWidth/LOGO.naturalHeight),lh=lw*LOGO.naturalHeight/LOGO.naturalWidth;g.drawImage(LOGO,(e.width-lw)/2,(e.height-lh)/2,lw,lh)}t.needsUpdate=true};
+ pinta();micas.push(pinta);return t};
+LOGO.onload=()=>{micas.forEach(f=>f());ren&&ren.shadowMap&&(ren.shadowMap.needsUpdate=true)};
 const GN={...FN,0:FN.o,3:'11111 00010 00100 00010 00001 00001 10001 01110',6:'00110 01000 10000 11110 10001 10001 10001 01110',7:'11111 00001 00010 00100 01000 01000 01000 01000',A:'01110 10001 10001 10001 11111 10001 10001 10001',d:'00001 00001 01101 10011 10001 10001 10011 01101'};
 // p = LED por punto de la letra (dígito de 5p × 8p)
 const big=(lit,ch,x0,y0,col,p)=>GN[ch].split(' ').forEach((r,y)=>[...r].forEach((q,x)=>{if(q==='1')for(let i=0;i<p*p;i++)lit[(x0+x*p+i%p)+','+(y0+y*p+(i/p|0))]=col}));
@@ -277,6 +284,14 @@ const board=(c,o)=>{const m=MD[c.md],{w,h,d}=m,[a,b,q,e]=SCd(c.n),z=d/2,ns=dat(c
   face(led(m.c,m.r,lit,m.k,m.mx,m.my),aw,ah,0);
   const N=names(m.c,c.n),tx=led(N.L,16,N.lit,m.k),sh=ah*16/m.r,o2=p(new T.PlaneGeometry(aw,sh),new T.MeshBasicMaterial({map:tx}),0,ah/2-sh/2,z);o2.castShadow=false;if(!N.fit){tx.wrapS=T.RepeatWrapping;tx.repeat.x=m.c/N.L;c.tk={tx,L:N.L}}
   ['#d8262c','#e0c060','#7a2a93','#1d1f22','#2478c8','#219a4a'].forEach((k,i)=>p(new T.CylinderGeometry(.016,.016,.014,16),mat(k),-.125+i*.05,-h/2-.006,.012))}
+ if(c.md==='hubp5'){const lit={},D=dat(c.n),pt=PTd(c.n),AZ='#4696ff',PL=(pt[0]||pt[1])&&!D.fin;
+  if(D.sin)txtLit(lit,'SIN PARTIDO',1,62,1,7,AZ);else{txtLit(lit,D.na,1,30,1,7,AZ);txtLit(lit,D.nb,33,30,1,7,AZ)}
+  const va=String(PL?(pt[0]||'0'):a).slice(0,2),vb=String(PL?(pt[1]||'0'):e).slice(0,2);
+  [...va].forEach((v,j)=>GN[v]&&big(lit,v,1+j*12,12,'#ff3b30',2));[...vb].forEach((v,j,x)=>GN[v]&&big(lit,v,63-(x.length-j)*12+2,12,'#2fe05a',2));
+  glyph(lit,FN[ns]||FN.o,30,13,AZ);
+  face(led(64,32,lit,12),.31,.155,0);
+  ['#d8262c','#e0c060','#7a2a93','#1d1f22','#2478c8','#219a4a'].forEach((k,i)=>p(new T.CylinderGeometry(.013,.013,.012,16),mat(k),-.125+i*.05,-h/2-.005,.02))}
+ if(m.mi){const mh=m.mi;p(new T.BoxGeometry(w,mh,d-.002),lamina,0,h/2+mh/2,-.001);const f=p(new T.PlaneGeometry(w-.01,mh-.01),new T.MeshBasicMaterial({map:micaTx(w,mh)}),0,h/2+mh/2,z-.0014);f.castShadow=false}
  if(m.wall)return;
  p(new T.CylinderGeometry(.012,.012,.03,12),negro,0,-h/2-.014,-.012);p(new T.CylinderGeometry(.02,.02,.12,10),post,0,-h/2-.06,-.012)};
 /* Modelo elegido por cancha; se recuerda en este navegador */
@@ -603,6 +618,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();
 try{if(!window.THREE)throw 0;start()}catch(e){console.error(e);$('msg').hidden=false;$('msg').textContent='Este navegador no pudo abrir el modelo 3D. La tabla de metros sigue disponible abajo.'}
 }
 </script>
-<script src="cotizador.js?v=20261230"></script>
+<script src="cotizador.js?v=20270102"></script>
 </body>
 </html>

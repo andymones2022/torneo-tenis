@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tour real · Todos los modelos de marcador del Club Britania</title>
-<meta name="description" content="Recorrido por las 14 canchas del Club Britania con los ocho modelos de marcador, con los nombres de los jugadores y el marcador en vivo, y mesa de control para cambiar los nombres.">
+<meta name="description" content="Recorrido por las 14 canchas del Club Britania con los nueve modelos de marcador, con los nombres de los jugadores y el marcador en vivo, y mesa de control para cambiar los nombres.">
 <link rel="icon" href="favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
@@ -85,7 +85,7 @@ header .vol{font-size:14px;color:var(--mut);text-decoration:none}
   <div id="mapa"><svg id="svgMapa" role="img" aria-label="Mapa de las 14 canchas y la ruta del paseo"></svg><p>Ruta del paseo: 3-2-1, 6-5-4, 7-8, 9-10, 11-12, 13-14</p></div>
   <div id="pie"><div id="rotulo" aria-live="polite"></div></div>
   <div id="intro">
-    <h2>Los ocho modelos, cancha por cancha</h2>
+    <h2>Los nueve modelos, cancha por cancha</h2>
     <p>El tour camina la ruta del paseo virtual y se detiene en cada marcador. Cada cancha muestra el modelo que le elijas, con los nombres que manda la mesa de control y el marcador que reporta ahora mismo el marcador real.</p>
   </div>
 </section>
@@ -97,6 +97,7 @@ header .vol{font-size:14px;color:var(--mut);text-decoration:none}
   <div id="paradas" role="group" aria-label="Ir a una cancha"></div>
   <label>Modelo de esta cancha <select id="selModelo" aria-label="Modelo de marcador de la cancha actual"></select></label>
   <button id="bTodas">Poner en todas</button>
+  <label id="lPaso" hidden>Display <select id="selPaso" aria-label="Display del Básico HUB75"><option value="p5">P5 · 64×32</option><option value="p4">P4 · 80×40</option><option value="p25">P2.5 · 128×64</option></select></label>
   <label>Datos <select id="selDatos" aria-label="Origen de los datos"><option value="vivo">En vivo</option><option value="demo">Demostración</option></select></label>
 </div>
 
@@ -112,7 +113,7 @@ header .vol{font-size:14px;color:var(--mut);text-decoration:none}
     </div>
     <p class="aviso" id="mesaAviso">Se conserva el partido que ya tiene la cancha: solo cambian los nombres.</p>
   </div>
-  <h3>Los ocho modelos</h3>
+  <h3>Los nueve modelos</h3>
   <div id="modelos"></div>
 </section>
 <section id="cierre">
@@ -228,6 +229,7 @@ function aviso(t){ const e=$("toast"); e.textContent=t; e.classList.add("v"); cl
 // LOS OCHO MODELOS. mm de carcasa; disp = zona de LED [x,y,w,h] sobre el frente; c×r LED
 // ======================================================================
 const MOD={
+  hubp5:{t:"Básico HUB75 P5 · 32×16 · mica 32×26",c:64,r:32,w:320,h:160,d:95,disp:[0,0,320,160],nom:1,blanco:1,mica:100,botAbajo:1,txt:"Un solo display HUB75 en gabinete de 32 × 16 cm con mica de 32 × 26 y logo arriba. El display puede ser P5 (64 × 32), P4 (80 × 40) o P2.5 (128 × 64)."},
   basico:{t:"Básico 8x32",c:32,r:8,w:360,h:170,d:80,disp:[20,18,320,80],hw:"ws2812b-8x32",bot:1,nom:0,txt:"Una matriz WS2812B de 8 × 32. Juegos, sets y set en juego, o puntos."},
   basico16:{t:"Básico 16x16",c:16,r:16,w:220,h:300,d:80,disp:[30,20,160,160],hw:"ws2812b-16x16",bot:1,nom:0,txt:"Una matriz WS2812B de 16 × 16, con los mismos botones."},
   normal:{t:"Normal",c:32,r:17,w:360,h:205,d:80,disp:[20,15,320,170],gap:8,nom:0,txt:"Dos matrices de 8 × 32, una por jugador: sets en amarillo, juegos en blanco."},
@@ -236,7 +238,17 @@ const MOD={
   graf2:{t:"Gráfico 2",c:64,r:64,w:660,h:660,d:80,disp:[10,10,640,640],p:2,nom:1,gap:6,txt:"16 paneles de 16 × 16: 64 × 64 LED, con nombres, puntos, sets y juegos."},
   hub22:{t:"HUB75 2×2",c:160,r:80,w:660,h:340,d:80,disp:[10,10,640,320],p:4,nom:1,txt:"4 módulos de 16 × 32 cm: 160 × 80 LED en P4, con nombres."},
   hub64:{t:"HUB75 6×4",c:320,r:240,w:1300,h:980,d:90,disp:[10,10,1280,960],p:9,nom:1,gap:16,txt:"24 módulos: 320 × 240 LED en P4, dígitos de unos 29 cm. Va en pared, reja o malla."}};
-const ORDEN=["basico","basico16","normal","hub75","graf1","graf2","hub22","hub64"];
+const ORDEN=["basico","basico16","hubp5","normal","hub75","graf1","graf2","hub22","hub64"];
+// Mica con el logo del club arriba de cada marcador (alto en mm); el Básico HUB75 trae la suya de 10 cm
+const MICA={basico:90,basico16:70,normal:90,hub75:170,graf1:170,graf2:170,hub22:170,hub64:330};
+for(const k in MICA) if(!MOD[k].mica) MOD[k].mica=MICA[k];
+// Display del Básico HUB75: el mismo gabinete para P5, P4 o P2.5
+const PASOS={p5:{t:"P5",c:64,r:32},p4:{t:"P4",c:80,r:40},p25:{t:"P2.5",c:128,r:64}};
+let paso="p5"; try{ paso=PASOS[localStorage.getItem("tour-real-hubpaso")]?localStorage.getItem("tour-real-hubpaso"):"p5"; }catch(e){}
+function ponPaso(k,inicio){ paso=k; Object.assign(MOD.hubp5,{c:PASOS[k].c,r:PASOS[k].r,t:"Básico HUB75 "+PASOS[k].t+" · 32×16 · mica 32×26"}); try{ localStorage.setItem("tour-real-hubpaso",k); }catch(e){} if(!inicio) for(const q in planos) delete planos[q]; }
+ponPaso(paso,true);
+// Logo del club (por ahora el Britania; los demás clubes se irán agregando en logos/)
+const LOGO=new Image(); LOGO.src="logos/britania.png"; LOGO.onload=()=>{ for(const q in planos) delete planos[q]; };
 // El paseo 3D guarda «modelo:lugar:soporte» por cancha; se comparte y se respeta lo demás
 const KEY="britania-modelos", KEY16="tour-real-16x16";
 let guard=[]; try{ guard=JSON.parse(localStorage.getItem(KEY))||[]; }catch(e){}
@@ -338,6 +350,22 @@ function pinta(mk,D){
     return pintar(s,m.hw,{red:D.on?"ok":"wifi"});
   }
   const {L,px}=buf(m);
+  if(mk==="hubp5"){
+    // fila de nombres arriba (A a la izquierda, B a la derecha) y debajo los números grandes: A en rojo, set en juego en azul, B en verde
+    const nh=Math.max(6,Math.round(m.r*.24)), half=(m.c>>1)-1, AZ=[70,150,255];
+    if(D.sin) texto(px,"SIN PARTIDO",0,1,m.c,nh,AZ);
+    else { texto(px,D.na,0,1,half,nh,AZ); texto(px,D.nb,m.c-half,1,half,nh,AZ); }
+    const pts=st.pts||[], puntos=!!(pts[0]||pts[1])&&!st.fin;
+    const va=String(st.fin?(ss[0]|0):puntos?(pts[0]||"0"):g9(gm[0])), vb=String(st.fin?(ss[1]|0):puntos?(pts[1]||"0"):g9(gm[1]));
+    const pp=Math.max(1,Math.floor((m.r-nh-3)/8)), yy=nh+2+Math.max(0,(m.r-nh-2-8*pp)>>1), ancho=6*pp;
+    [...va.slice(0,2)].forEach((v,j)=>car8(px,1+j*ancho,yy,v,ROJO,pp));
+    [...vb.slice(0,2)].forEach((v,j,arr)=>car8(px,m.c-1-(arr.length-j)*ancho+pp,yy,v,VERDE,pp));
+    const pc=Math.max(1,pp-1), xc=(m.c>>1)-(5*pc>>1);
+    dig8(px,xc,yy,g9(k+1),AZ,pc);
+    if(puntos){ const yg=yy+8*pc+1; if(yg+5<m.r){ dig8(px,xc-3*pc,yg,g9(gm[0]),ROJO,Math.max(1,pc>>1)); dig8(px,xc+3*pc+2,yg,g9(gm[1]),VERDE,Math.max(1,pc>>1)); } }
+    if(!st.fin&&(st.srv|0)>=0) for(let q=0;q<3*pp;q++) px((st.srv|0)?m.c-2-q:1+q,m.r-1,AMAR);
+    return L;
+  }
   if(mk==="normal"){
     [0,1].forEach(j=>{ const y=j?9:0; dig8(px,5,y,g9(ss[j]),AMAR); dig8(px,14,y,g9(gm[j]),BLANCO);
       if(!st.fin&&(st.srv|0)===j&&st.pts) for(let x=26;x<30;x++) px(x,y+7,AMAR); });
@@ -400,34 +428,49 @@ function planoLED(id,mk,L,br,apagado){
 }
 function sombra(hex){ const n=parseInt(hex.slice(1),16); const f=.55; return `rgb(${(n>>16&255)*f|0},${(n>>8&255)*f|0},${(n&255)*f|0})`; }
 function dibujarMarcador(q,id,mk,L,br,apagado,S,ox,oy,espejo,puntos){
-  const m=MOD[mk], {w,h,d}=m, s=S/1000, sg=espejo?-1:1;
+  const m=MOD[mk], w=m.w, h=m.h+m.mica, d=m.d, s=S/1000, sg=espejo?-1:1;
   const P=(x,y,z)=>[ox+s*(x*EX[0]+z*EZ[0]), oy+s*(x*EX[1]+z*EZ[1])-sg*s*y];
   const cara=(o,ax,ay)=>q.setTransform(DPR*s*ax[0],DPR*s*ax[1],DPR*s*ay[0],DPR*s*ay[1],DPR*o[0],DPR*o[1]);
   const V=[0,sg]; let gr;
-  if(!espejo){ cara(P(0,h,0),EX,EZ); gr=q.createLinearGradient(0,0,0,d); gr.addColorStop(0,"#3a414b"); gr.addColorStop(1,"#2b3139"); q.fillStyle=gr; q.fillRect(0,0,w,d); }
-  cara(P(w,h,0),EZ,V); gr=q.createLinearGradient(0,0,d,0); gr.addColorStop(0,"#1c2026"); gr.addColorStop(1,"#15181d"); q.fillStyle=gr; q.fillRect(0,0,d,h);
-  cara(P(0,h,0),EX,V); gr=q.createLinearGradient(0,0,0,h); gr.addColorStop(0,"#2a3038"); gr.addColorStop(1,"#20252c"); q.fillStyle=gr; q.fillRect(0,0,w,h);
-  q.strokeStyle=m.hw?"rgba(255,255,255,.09)":"#f79a35"; q.lineWidth=m.hw?2:Math.max(4,w/90); q.strokeRect(1,1,w-2,h-2);
-  const [dx,dy,dw,dh]=m.disp; q.fillStyle="#0b0d10"; q.fillRect(dx-5,dy-5,dw+10,dh+10);
+  if(!espejo){ cara(P(0,h,0),EX,EZ); gr=q.createLinearGradient(0,0,0,d); gr.addColorStop(0,m.blanco?"#f4f5f7":"#3a414b"); gr.addColorStop(1,m.blanco?"#dfe2e6":"#2b3139"); q.fillStyle=gr; q.fillRect(0,0,w,d); }
+  cara(P(w,h,0),EZ,V); gr=q.createLinearGradient(0,0,d,0); gr.addColorStop(0,m.blanco?"#b8bcc2":"#1c2026"); gr.addColorStop(1,m.blanco?"#a3a8af":"#15181d"); q.fillStyle=gr; q.fillRect(0,0,d,h);
+  cara(P(0,h,0),EX,V); gr=q.createLinearGradient(0,0,0,h);
+  if(m.blanco){ gr.addColorStop(0,"#e9ebee"); gr.addColorStop(1,"#c9ccd1"); } else { gr.addColorStop(0,"#2a3038"); gr.addColorStop(1,"#20252c"); }
+  q.fillStyle=gr; q.fillRect(0,0,w,h);
+  // mica superior con el logo del club
+  const mi=m.mica; q.fillStyle="#033dc9"; q.fillRect(2,2,w-4,mi-4);
+  if(LOGO.complete&&LOGO.naturalWidth){ const lw=Math.min((w-4)*.88,(mi-4)*.82*LOGO.naturalWidth/LOGO.naturalHeight), lh=lw*LOGO.naturalHeight/LOGO.naturalWidth; q.drawImage(LOGO,(w-lw)/2,(mi-lh)/2,lw,lh); }
+  q.fillStyle="rgba(255,255,255,.10)"; q.beginPath(); q.moveTo(2,2); q.lineTo(w*.45,2); q.lineTo(w*.25,mi-2); q.lineTo(2,mi-2); q.fill();
+  q.translate(0,mi);
+  q.strokeStyle=m.hw||m.blanco?"rgba(255,255,255,.09)":"#f79a35"; q.lineWidth=m.hw||m.blanco?2:Math.max(4,w/90); q.strokeRect(1,1-mi,w-2,h-2);
+  const [dx,dy,dw,dh]=m.disp; q.fillStyle="#0b0d10"; q.fillRect(dx-(m.blanco?0:5),dy-(m.blanco?0:5),dw+(m.blanco?0:10),dh+(m.blanco?0:10));
   q.drawImage(planoLED(id,mk,L,br,apagado),dx,dy,dw,dh);
   q.fillStyle="rgba(255,255,255,.035)"; q.beginPath(); q.moveTo(dx,dy); q.lineTo(dx+dw*.55,dy); q.lineTo(dx+dw*.3,dy+dh); q.lineTo(dx,dy+dh); q.fill();
   if(m.bot){ const B=BOTPOS[mk], R=mk==="basico"?15:14;
-    B.forEach(([bx,by],i)=>{ const b=BOT[i], alto=9;
+    B.forEach(([bx,by0],i)=>{ const b=BOT[i], alto=9, by=by0+mi;
       cara(P(0,h,0),EX,V); q.fillStyle="#0f1114"; q.beginPath(); q.arc(bx,by,R+5,0,6.2832); q.fill();
       for(let k=0;k<=alto;k+=1.5){ const o=P(bx,h-by,-k); q.setTransform(DPR*s*EX[0],DPR*s*EX[1],0,DPR*s*sg,DPR*o[0],DPR*o[1]); q.fillStyle=k<alto?sombra(b.c):b.c; q.beginPath(); q.arc(0,0,R,0,6.2832); q.fill(); }
       cara(P(0,h,0),EX,V); q.fillStyle="#c9ced6"; q.font="700 9px 'Space Grotesk',Inter,Arial"; q.textAlign="center"; q.textBaseline="top"; q.fillText(i===2&&puntos?"SAQUE":b.t,bx,by+R+7); });
   }
+  if(m.botAbajo){   // seis botones en la orilla de abajo del gabinete, como en la foto
+    const BA=[["#e23b3b","Jugador A"],["#e7c341","Modo"],["#8a3fc0","Intensidad"],["#1d1f22","Nuevo juego"],["#2f7fe0","Colores"],["#2fbf57","Jugador B"]];
+    BA.forEach(([col,t],i)=>{ const bx=w*(.12+i*.152), o=P(bx,-34,-6);
+      q.setTransform(DPR*s*EX[0],DPR*s*EX[1],0,DPR*s*sg,DPR*o[0],DPR*o[1]);
+      q.fillStyle=sombra(col); q.beginPath(); q.ellipse(0,9,23,12,0,0,6.2832); q.fill(); q.fillStyle=col; q.beginPath(); q.ellipse(0,0,23,12,0,0,6.2832); q.fill();
+      q.fillStyle="rgba(255,255,255,.35)"; q.beginPath(); q.ellipse(-6,-4,9,4,0,0,6.2832); q.fill();
+      if(!espejo){ q.fillStyle="#c9ced6"; q.font="700 11px 'Space Grotesk',Inter,Arial"; q.textAlign="center"; q.textBaseline="top"; q.fillText(t,0,24); } });
+  }
   q.setTransform(1,0,0,1,0,0);
 }
 function escena(id,mk,L,br,apagado,alfa,desliza,puntos){
-  const m=MOD[mk], ancho=m.w*EX[0]+m.d*EZ[0], alto=m.h-m.d*EZ[1]+m.w*EX[1];
+  const m=MOD[mk], H2=m.h+m.mica, ancho=m.w*EX[0]+m.d*EZ[0], alto=H2-m.d*EZ[1]+m.w*EX[1];
   const s=Math.min(CW*.62/ancho, CH*.5/alto), S=s*1000;
   const ox=CW/2-s*ancho/2+desliza, oy=CH*.62-s*m.w*EX[1]/2;
   g.save();
   g.globalAlpha=alfa*.16; dibujarMarcador(g,id,mk,L,br,apagado,S,ox,oy,true,puntos);
   g.setTransform(DPR,0,0,DPR,0,0); g.globalAlpha=alfa;
-  const y0=oy-s*m.d*.2, gf=g.createLinearGradient(0,y0,0,y0+s*m.h*.9); gf.addColorStop(0,"rgba(12,15,20,0)"); gf.addColorStop(1,"rgba(12,15,20,1)");
-  g.fillStyle=gf; g.fillRect(ox-20,y0,s*ancho+40,s*m.h+s*m.w*EX[1]+40);
+  const y0=oy-s*m.d*.2, gf=g.createLinearGradient(0,y0,0,y0+s*H2*.9); gf.addColorStop(0,"rgba(12,15,20,0)"); gf.addColorStop(1,"rgba(12,15,20,1)");
+  g.fillStyle=gf; g.fillRect(ox-20,y0,s*ancho+40,s*H2+s*m.w*EX[1]+40);
   g.globalAlpha=alfa; dibujarMarcador(g,id,mk,L,br,apagado,S,ox,oy,false,puntos);
   g.restore(); g.setTransform(1,0,0,1,0,0);
 }
@@ -471,11 +514,13 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden) tOculta=p
 const actual=()=>RUTA[Math.max(0,idx)];
 // selector de modelo
 $("selModelo").innerHTML=ORDEN.map(k=>`<option value="${k}">${MOD[k].t}</option>`).join("");
-function pintarSel(){ $("selModelo").value=modelo(actual()); }
+function pintarSel(){ const mk=modelo(actual()); $("selModelo").value=mk; $("lPaso").hidden=mk!=="hubp5"; $("selPaso").value=paso; }
+$("selPaso").onchange=e=>{ ponPaso(e.target.value); $("selModelo").innerHTML=ORDEN.map(k=>`<option value="${k}">${MOD[k].t}</option>`).join(""); pintarSel(); pintarModelos(); rotulo(); aviso("Básico HUB75 con display "+PASOS[paso].t); };
 $("selModelo").onchange=e=>{ ponModelo([actual()],e.target.value); aviso(MOD[e.target.value].t+" en la cancha "+actual()); };
 $("bTodas").onclick=()=>{ const m=$("selModelo").value; ponModelo(RUTA,m); aviso(MOD[m].t+" en las 14 canchas"); };
 $("selDatos").onchange=e=>{ datos=e.target.value; for(const k in planos) delete planos[k]; vivo(es&&es.readyState===1); rotulo(); mesaCancha(); };
-$("modelos").innerHTML=ORDEN.map(k=>`<div><b>${MOD[k].t}</b>${esc(MOD[k].txt)}<br><span class="${MOD[k].nom?"nom":""}">${MOD[k].nom?"Muestra los nombres":"Sin nombres"} · ${MOD[k].c} × ${MOD[k].r} LED · ${Math.round(MOD[k].w/10)} × ${Math.round(MOD[k].h/10)} cm</span></div>`).join("");
+function pintarModelos(){ $("modelos").innerHTML=ORDEN.map(k=>`<div><b>${MOD[k].t}</b>${esc(MOD[k].txt)}<br><span class="${MOD[k].nom?"nom":""}">${MOD[k].nom?"Muestra los nombres":"Sin nombres"} · ${MOD[k].c} × ${MOD[k].r} LED · ${Math.round(MOD[k].w/10)} × ${Math.round((MOD[k].h+MOD[k].mica)/10)} cm con mica</span></div>`).join(""); }
+pintarModelos();
 
 function frase(st){
   const k=st.cur|0, gm=(st.games&&st.games[k])||[0,0], ss=st.sets||[0,0];
@@ -490,7 +535,7 @@ function rotulo(){
   if(D.st.tb&&!D.st.fin) chip+=`<span class="chip tb">tie-break</span>`;
   const nombres=D.sin?"Sin partido asignado":`<span class="r">${esc(D.na||"Jugador A")}</span> vs <span class="v">${esc(D.nb||"Jugador B")}</span>`;
   const tip=m.nom?"Este modelo muestra los nombres que manda la mesa de control.":"Este modelo no muestra nombres; el partido y los jugadores se ven en el rótulo.";
-  $("rotulo").innerHTML=`<div class="ceja">Parada ${pos} de 14 · ${m.t} · ${m.c} × ${m.r} LED · ${Math.round(m.w/10)} × ${Math.round(m.h/10)} cm</div><h2>Cancha ${n}${chip}</h2>
+  $("rotulo").innerHTML=`<div class="ceja">Parada ${pos} de 14 · ${m.t} · ${m.c} × ${m.r} LED · ${Math.round(m.w/10)} × ${Math.round((m.h+m.mica)/10)} cm con mica</div><h2>Cancha ${n}${chip}</h2>
     <div class="marca">${nombres}${D.hay||datos==="demo"?" · "+frase(D.st):""}</div><div class="tip">${tip}${D.st.modo?` · Modo ${D.st.modo}: ${MODOS[D.st.modo]||""}`:""}</div>`;
   CANCHAS.forEach(c=>{ const r=$("mc"+c.n); if(r){ r.setAttribute("stroke",c.n===n?"#ffc21a":"none"); r.setAttribute("stroke-width","1.6"); } });
 }
